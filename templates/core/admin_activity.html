@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Platform Activity Logs — EduPulse AI{% endblock %}
+{% block page_title %}Platform Activity Logs{% endblock %}
+{% block page_subtitle %}Audit trail of user actions across courses, assessments, and AI features{% endblock %}
+
+{% block content %}
+<div class="smart-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h6 class="fw-bold mb-0">Recent Events</h6>
+        <form method="get" class="d-flex gap-2">
+            <select name="category" class="form-select form-select-sm smart-input">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                    <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat|title }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary-smart">Filter</button>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>Timestamp</th>
+                    <th>Actor</th>
+                    <th>Category</th>
+                    <th>Action</th>
+                    <th>Target</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="small text-muted">{{ log.created_at|date:"M d, Y H:i" }}</td>
+                    <td class="fw-semibold small">{{ log.actor.display_name|default:"System" }}</td>
+                    <td><span class="badge badge-soft-violet">{{ log.category }}</span></td>
+                    <td class="small">{{ log.action }}</td>
+                    <td class="small text-muted">{{ log.target|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No activity logs found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Quizzes — EduPulse AI{% endblock %}
+{% block page_title %}Quizzes &amp; Assessments{% endblock %}
+{% block page_subtitle %}Automated MCQ evaluations, instant explanations, and AI-assisted quiz authoring{% endblock %}
+
+{% block content %}
+{% if user.is_teacher %}
+<div class="d-flex justify-content-end gap-2 mb-4">
+    <a href="{% url 'assessments:ai_quiz_generator' %}" class="btn btn-violet"><i class="bi bi-magic me-1"></i> AI Quiz Generator</a>
+    <a href="{% url 'assessments:quiz_create' %}" class="btn btn-primary-smart"><i class="bi bi-plus-lg me-1"></i> Create Quiz</a>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-lg-{% if attempts %}8{% else %}12{% endif %}">
+        <div class="row g-3">
+            {% for quiz in quizzes %}
+            <div class="col-md-6">
+                <div class="smart-card p-4 h-100 d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <span class="badge badge-soft-navy">{{ quiz.course.title }}</span>
+                        <div>
+                            {% if quiz.is_ai_generated %}<span class="badge badge-soft-violet">AI Generated</span>{% endif %}
+                            {% if not quiz.is_published %}<span class="badge badge-soft-amber">Draft</span>{% endif %}
+                        </div>
+                    </div>
+                    <h5 class="fw-bold mb-1">{{ quiz.title }}</h5>
+                    <p class="small text-muted flex-grow-1">{{ quiz.description|default:"Multiple choice assessment."|truncatewords:18 }}</p>
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-question-circle me-1"></i> {{ quiz.questions.count }} questions &bull;
+                        <i class="bi bi-clock ms-2 me-1"></i> {{ quiz.time_limit_minutes }}m &bull;
+                        Pass: {{ quiz.passing_score }}%
+                    </div>
+                    {% if user.is_student %}
+                        <a href="{% url 'assessments:take_quiz' quiz.id %}" class="btn btn-primary-smart btn-sm w-100">Attempt Quiz</a>
+                    {% elif user.is_teacher %}
+                        <div class="d-flex gap-2">
+                            <a href="{% url 'assessments:ai_quiz_review' quiz.id %}" class="btn btn-ghost btn-sm flex-grow-1">Review Questions</a>
+                            <a href="{% url 'assessments:quiz_edit' quiz.id %}" class="btn btn-primary-smart btn-sm">Settings</a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="smart-card p-5 text-center text-muted">No quizzes available yet.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if attempts %}
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Recent Quiz History</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for att in attempts %}
+                <a href="{% url 'assessments:quiz_result' att.id %}" class="p-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark">
+                    <div>
+                        <div class="fw-semibold small">{{ att.quiz.title }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ att.completed_at|date:"M d, Y" }}</div>
+                    </div>
+                    <span class="badge {% if att.passed %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">
+                        {{ att.percentage }}%
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

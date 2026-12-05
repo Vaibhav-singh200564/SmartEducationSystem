@@ -1,0 +1,96 @@
+{% extends user.is_authenticated|yesno:"base.html,base_public.html" %}
+{% load static %}
+{% block title %}Courses Catalog — EduPulse AI{% endblock %}
+{% block page_title %}Courses Catalog{% endblock %}
+{% block page_subtitle %}Discover structured courses, video lessons, and smart assessments{% endblock %}
+
+{% block content %}
+<div class="{% if not user.is_authenticated %}container py-4{% endif %}">
+    <!-- Catalog Search & Filter Card -->
+    <div class="smart-card p-4 mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h4 class="font-display fw-bold mb-0">Explore Courses &amp; Learning Tracks</h4>
+                <div class="small text-muted">Hover over any course for a quick preview or save favorites to your wishlist.</div>
+            </div>
+            <span class="badge badge-soft-ocean px-3 py-2 rounded-pill">
+                <i class="bi bi-collection-play me-1"></i> {{ courses|length }} Course{{ courses|length|pluralize }}
+            </span>
+        </div>
+
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Search Courses</label>
+                <div class="position-relative">
+                    <i class="bi bi-search position-absolute text-muted" style="left: 14px; top: 50%; transform: translateY(-50%);"></i>
+                    <input type="search" name="q" value="{{ search_query }}" placeholder="Search by title, topic, or course code..." class="form-control smart-input ps-5">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Category</label>
+                <select name="category" class="form-select smart-input">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.slug }}" {% if selected_category == cat.slug %}selected{% endif %}>{{ cat.name }} ({{ cat.course_count }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold">Difficulty</label>
+                <select name="level" class="form-select smart-input">
+                    <option value="">All Levels</option>
+                    <option value="beginner" {% if selected_level == 'beginner' %}selected{% endif %}>Beginner</option>
+                    <option value="intermediate" {% if selected_level == 'intermediate' %}selected{% endif %}>Intermediate</option>
+                    <option value="advanced" {% if selected_level == 'advanced' %}selected{% endif %}>Advanced</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-ocean w-100">Apply</button>
+                {% if search_query or selected_category or selected_level %}
+                    <a href="{% url 'courses:list' %}" class="btn btn-ghost" title="Reset"><i class="bi bi-x-lg"></i></a>
+                {% endif %}
+            </div>
+        </form>
+
+        <!-- Quick Category Pills -->
+        {% if categories %}
+        <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+            <a href="{% url 'courses:list' %}{% if search_query %}?q={{ search_query }}{% endif %}"
+               class="btn btn-sm rounded-pill {% if not selected_category and not bookmarked_only %}btn-ocean{% else %}btn-ghost{% endif %}">
+                All
+            </a>
+            {% if user.is_authenticated and user.is_student %}
+            <a href="{% url 'courses:list' %}?bookmarked=1"
+               class="btn btn-sm rounded-pill {% if bookmarked_only %}btn-ocean{% else %}btn-ghost{% endif %}">
+                <i class="bi bi-bookmark-fill me-1"></i>Bookmarked ({{ bookmarked_ids|length }})
+            </a>
+            {% endif %}
+            {% for cat in categories %}
+            <a href="{% url 'courses:list' %}?category={{ cat.slug }}{% if selected_level %}&level={{ selected_level }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}"
+               class="btn btn-sm rounded-pill {% if selected_category == cat.slug %}btn-ocean{% else %}btn-ghost{% endif %}">
+                {{ cat.name }} <span class="opacity-75">({{ cat.course_count }})</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 4-Column Responsive Catalog Grid with Quick-Preview Popovers -->
+    <div class="row g-4">
+        {% for course in courses %}
+        <div class="col-sm-6 col-lg-4 col-xl-3">
+            {% include "partials/course_card.html" with course=course enrolled_ids=enrolled_ids card_variant="catalog" %}
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="smart-card p-5 text-center text-muted">
+                <i class="bi bi-search fs-2 d-block mb-2 text-primary"></i>
+                <h6 class="fw-bold text-dark">No courses matched your search criteria</h6>
+                <p class="small mb-3">Try clearing your filters or searching a broader keyword.</p>
+                <a href="{% url 'courses:list' %}" class="btn btn-ocean btn-sm px-4">Reset Filters</a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

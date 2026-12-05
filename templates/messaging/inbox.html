@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Messages — EduPulse AI{% endblock %}
+{% block page_title %}Direct Messages{% endblock %}
+{% block page_subtitle %}Private communication between students and instructors (separate from Doubt Sessions){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left Column: Search + Conversation List -->
+    <div class="col-lg-4">
+        <div class="smart-card p-3 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Conversations</h6>
+                <a href="{% url 'messaging:inbox' %}?compose=1" class="btn btn-sm btn-primary-smart">
+                    <i class="bi bi-pencil-square me-1"></i> New
+                </a>
+            </div>
+
+            <form method="get" action="{% url 'messaging:inbox' %}" class="mb-3">
+                <div class="input-group input-group-sm">
+                    <input type="search" name="q" value="{{ search_query }}" class="form-control smart-input" placeholder="Search messages...">
+                    <button class="btn btn-ghost" type="submit"><i class="bi bi-search"></i></button>
+                </div>
+            </form>
+
+            <div class="d-flex flex-column gap-2 flex-grow-1">
+                {% for conv in conversations %}
+                <a href="{% url 'messaging:conversation' conv.id %}"
+                   class="p-3 rounded-3 border text-decoration-none {% if active_conversation and active_conversation.id == conv.id %}border-primary bg-light{% else %}text-dark{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold small text-truncate">
+                            {% if user == conv.student %}{{ conv.teacher.display_name }}{% else %}{{ conv.student.display_name }}{% endif %}
+                        </span>
+                        {% if conv.unread_count %}
+                        <span class="badge bg-primary rounded-pill">{{ conv.unread_count }}</span>
+                        {% endif %}
+                    </div>
+                    <div class="small fw-semibold text-truncate">{{ conv.subject }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                        {% if conv.course %}{{ conv.course.title }} &bull; {% endif %}{{ conv.updated_at|timesince }} ago
+                    </div>
+                </a>
+                {% empty %}
+                <div class="text-center text-muted small py-4">No conversations yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Active Thread or New Message Form -->
+    <div class="col-lg-8">
+        {% if active_conversation and not compose_mode %}
+        <div class="smart-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3 border-bottom mb-3">
+                <div>
+                    <h5 class="fw-bold mb-0">{{ active_conversation.subject }}</h5>
+                    <div class="small text-muted">
+                        With <strong>{% if user == active_conversation.student %}{{ active_conversation.teacher.display_name }}{% else %}{{ active_conversation.student.display_name }}{% endif %}</strong>
+                        {% if active_conversation.course %}&bull; {{ active_conversation.course.title }}{% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex flex-column gap-3 mb-4" style="max-height: 440px; overflow-y: auto;">
+                {% for m in thread_messages %}
+                <div class="p-3 rounded-3 border {% if m.sender == user %}ms-auto bg-light border-primary-subtle{% else %}me-auto bg-white{% endif %}" style="max-width: 82%;">
+                    <div class="d-flex justify-content-between align-items-center gap-3 mb-1">
+                        <span class="fw-bold small">{{ m.sender.display_name }}</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">{{ m.created_at|date:"M d, H:i" }}</span>
+                    </div>
+                    <div class="small text-dark" style="white-space: pre-line;">{{ m.body }}</div>
+                    {% if m.attachment %}
+                    <div class="mt-2">
+                        <a href="{% url 'messaging:attachment_download' m.id %}" class="btn btn-sm btn-ghost">
+                            <i class="bi bi-paperclip me-1"></i> Download Attachment
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+
+            <form method="post" enctype="multipart/form-data" class="pt-3 border-top">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reply">
+                <div class="mb-2">{{ reply_form.body }}</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div style="max-width: 300px;">{{ reply_form.attachment }}</div>
+                    <button type="submit" class="btn btn-primary-smart btn-sm">
+                        <i class="bi bi-send me-1"></i> Send Message
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <div class="smart-card p-4">
+            <h5 class="fw-bold mb-1">Start a New Conversation</h5>
+            <p class="small text-muted mb-4">Send a direct message to an instructor or enrolled student.</p>
+            <form method="post" action="{% url 'messaging:inbox' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="new_conversation">
+                {% for field in new_form %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary-smart">
+                    <i class="bi bi-send me-1"></i> Send Message
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Payments &amp; Course Fees — EduPulse AI{% endblock %}
+{% block page_title %}Course Fees &amp; Payment History{% endblock %}
+{% block page_subtitle %}Transparent fee overview, outstanding invoices, and official receipts{% endblock %}
+
+{% block content %}
+{% if not gateway_configured %}
+<div class="alert alert-info border-0 shadow-sm rounded-4 mb-4 small">
+    <i class="bi bi-info-circle-fill me-2"></i>
+    <strong>Online Card Gateway Not Configured:</strong> No third-party payment gateway keys (Stripe/Razorpay) are active in this environment. Institutional and scholarship transactions are recorded directly by administrators without collecting card details.
+</div>
+{% endif %}
+
+{% if role_mode == 'student' %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value text-success">INR {{ total_paid }}</div>
+            <div class="stat-label">Total Paid</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value text-warning">INR {{ total_due }}</div>
+            <div class="stat-label">Outstanding Balance</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value">{{ transactions.count }}</div>
+            <div class="stat-label">Transactions</div>
+        </div>
+    </div>
+</div>
+{% elif role_mode == 'admin' %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value text-success">INR {{ total_collected }}</div>
+            <div class="stat-label">Total Collected</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value text-warning">INR {{ total_outstanding }}</div>
+            <div class="stat-label">Outstanding Invoices</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="stat-card">
+            <div class="stat-value">{{ transactions.count }}</div>
+            <div class="stat-label">Total Records</div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    {% if role_mode == 'admin' and form %}
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Record Fee / Invoice</h6>
+            <form method="post">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary-smart btn-sm w-100 mt-2">Save Transaction</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="col-lg-{% if role_mode == 'admin' %}8{% else %}12{% endif %}">
+        <div class="smart-card p-4 mb-4">
+            <h6 class="fw-bold mb-3">Transaction History &amp; Receipts</h6>
+            <div class="table-responsive">
+                <table class="table table-smart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Receipt #</th>
+                            {% if role_mode != 'student' %}<th>Student</th>{% endif %}
+                            <th>Course</th>
+                            <th>Amount</th>
+                            <th>Method</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for tx in transactions %}
+                        <tr>
+                            <td class="small fw-bold">{{ tx.receipt_number }}</td>
+                            {% if role_mode != 'student' %}<td class="small">{{ tx.student.display_name }}</td>{% endif %}
+                            <td class="small">{{ tx.course.title }}</td>
+                            <td class="small fw-semibold">{{ tx.currency }} {{ tx.amount }}</td>
+                            <td class="small text-muted">{{ tx.get_payment_method_display }}</td>
+                            <td>
+                                <span class="badge {% if tx.status == 'paid' %}badge-soft-teal{% elif tx.status == 'pending' %}badge-soft-amber{% else %}badge-soft-rose{% endif %}">
+                                    {{ tx.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="small text-muted">{{ tx.created_at|date:"M d, Y" }}</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'payments:receipt' tx.id %}" class="btn btn-sm btn-ghost">Receipt</a>
+                                    {% if role_mode == 'admin' and tx.status == 'pending' %}
+                                    <form method="post" action="{% url 'payments:mark_paid' tx.id %}">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-teal">Mark Paid</button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-4">No payment transactions recorded yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Course Fee Schedule</h6>
+            <div class="row g-2">
+                {% for c in paid_courses %}
+                <div class="col-md-6">
+                    <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold small">{{ c.title }}</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">{{ c.code|default:"Course" }}</div>
+                        </div>
+                        <span class="badge {% if c.fee_amount > 0 %}badge-soft-navy{% else %}badge-soft-teal{% endif %}">
+                            {% if c.fee_amount > 0 %}INR {{ c.fee_amount }}{% else %}Free{% endif %}
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

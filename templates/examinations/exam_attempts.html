@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Exam Attempts: {{ exam.title }} — EduPulse AI{% endblock %}
+{% block page_title %}Attempts &amp; Monitoring: {{ exam.title }}{% endblock %}
+{% block page_subtitle %}{{ exam.course.title }} &bull; {{ attempts.count }} Attempt{{ attempts.count|pluralize }}{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="{% url 'examinations:exam_edit' exam.id %}" class="btn btn-ghost btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Exam Settings</a>
+</div>
+
+<div class="smart-card p-4">
+    <div class="table-responsive">
+        <table class="table table-smart mb-0 exam-attempts-table">
+            <thead>
+                <tr>
+                    <th>Student</th>
+                    <th>Status</th>
+                    <th>Score</th>
+                    <th>Started / Submitted</th>
+                    <th>Camera Events</th>
+                    <th class="text-end">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for att in attempts %}
+                <tr>
+                    <td data-label="Student">
+                        <div class="fw-semibold small">{{ att.student.display_name }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ att.student.email }}</div>
+                    </td>
+                    <td data-label="Status">
+                        <span class="badge {% if att.status == 'in_progress' %}badge-soft-amber{% else %}badge-soft-teal{% endif %}">
+                            {{ att.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="fw-bold" data-label="Score">
+                        {% if att.status == 'in_progress' %}
+                            &mdash;
+                        {% else %}
+                            {{ att.percentage }}% ({{ att.score }}/{{ att.total_marks }})
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted" data-label="Started / Submitted">
+                        <div>Start: {{ att.started_at|date:"M d, H:i" }}</div>
+                        {% if att.submitted_at %}<div>End: {{ att.submitted_at|date:"M d, H:i" }}</div>{% endif %}
+                    </td>
+                    <td class="small" data-label="Camera Events">
+                        <span class="badge badge-soft-navy">{{ att.monitoring_events.count }} events</span>
+                    </td>
+                    <td class="text-end" data-label="Details">
+                        <a href="{% url 'examinations:exam_result' att.id %}" class="btn btn-sm btn-primary-smart">Review</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr class="exam-attempts-empty"><td colspan="6" class="text-center text-muted py-4">No students have attempted this examination yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

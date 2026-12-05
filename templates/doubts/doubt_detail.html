@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Doubt: {{ doubt.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ doubt.title }}{% endblock %}
+{% block page_subtitle %}{{ doubt.course.title }} &bull; Topic: {{ doubt.topic }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- Original Doubt -->
+        <div class="smart-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 0.78rem;">{{ doubt.student.initials }}</div>
+                    <div>
+                        <div class="fw-bold small">{{ doubt.student.display_name }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">Asked on {{ doubt.created_at|date:"M d, Y H:i" }}</div>
+                    </div>
+                </div>
+                <span class="badge {% if doubt.status == 'resolved' %}badge-soft-teal{% elif doubt.status == 'answered' %}badge-soft-ocean{% elif doubt.status == 'in_progress' %}badge-soft-amber{% else %}badge-soft-rose{% endif %} px-3 py-2">
+                    {{ doubt.get_status_display }}
+                </span>
+            </div>
+
+            <div class="text-secondary mb-3" style="white-space: pre-line;">{{ doubt.description }}</div>
+
+            {% if doubt.attachment %}
+            <a href="{% url 'doubts:doubt_attachment' doubt.id %}" class="btn btn-sm btn-ghost">
+                <i class="bi bi-paperclip me-1"></i> Download Attached Screenshot / Document
+            </a>
+            {% endif %}
+        </div>
+
+        <!-- Conversation Thread -->
+        <div class="smart-card p-4 mb-4">
+            <h6 class="fw-bold mb-3">Discussion Thread ({{ replies|length }})</h6>
+            <div class="d-flex flex-column gap-3 mb-4">
+                {% for r in replies %}
+                <div class="p-3 rounded-3 border {% if r.author == doubt.course.teacher %}bg-light border-primary-subtle{% endif %}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold small">{{ r.author.display_name }}</span>
+                            {% if r.author == doubt.course.teacher %}
+                                <span class="badge badge-soft-ocean">Instructor</span>
+                            {% endif %}
+                        </div>
+                        <span class="text-muted" style="font-size: 0.74rem;">{{ r.created_at|date:"M d, Y H:i" }}</span>
+                    </div>
+                    <div class="small text-secondary" style="white-space: pre-line;">{{ r.message }}</div>
+                    {% if r.attachment %}
+                    <div class="mt-2">
+                        <a href="{% url 'doubts:reply_attachment' r.id %}" class="btn btn-sm btn-ghost">
+                            <i class="bi bi-download me-1"></i> Download Attachment
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="text-muted small">No replies yet.</div>
+                {% endfor %}
+            </div>
+
+            <!-- Reply Form -->
+            <form method="post" enctype="multipart/form-data" class="pt-3 border-top">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reply">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Post a Reply</label>
+                    {{ reply_form.message }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Attach Explanation / Screenshot (Optional)</label>
+                    {{ reply_form.attachment }}
+                </div>
+                <button type="submit" class="btn btn-primary-smart btn-sm">
+                    <i class="bi bi-send me-1"></i> Send Reply
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Status & Actions Sidebar -->
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Doubt Status &amp; Controls</h6>
+            <div class="small text-muted mb-3">
+                <div>Course: <strong class="text-dark">{{ doubt.course.title }}</strong></div>
+                <div>Instructor: <strong class="text-dark">{{ doubt.course.teacher.display_name }}</strong></div>
+                {% if doubt.resolved_at %}<div>Resolved: {{ doubt.resolved_at|date:"M d, Y H:i" }}</div>{% endif %}
+            </div>
+
+            {% if doubt.status != 'resolved' %}
+            <form method="post" class="mb-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="resolve">
+                <button type="submit" class="btn btn-teal btn-sm w-100">
+                    <i class="bi bi-check-circle me-1"></i> Mark Doubt as Resolved
+                </button>
+            </form>
+            {% elif user == doubt.student %}
+            <form method="post" class="mb-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reopen">
+                <button type="submit" class="btn btn-outline-warning btn-sm w-100">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Reopen Doubt
+                </button>
+            </form>
+            {% endif %}
+
+            {% if user == doubt.course.teacher or user.is_admin_role %}
+            <form method="post" class="mt-3 pt-3 border-top">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="set_status">
+                <label class="form-label small fw-semibold">Update Status</label>
+                <div class="d-flex gap-2">
+                    <select name="status" class="form-select form-select-sm smart-input">
+                        {% for val, label in status_choices %}
+                            <option value="{{ val }}" {% if doubt.status == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-ghost btn-sm">Update</button>
+                </div>
+            </form>
+            {% endif %}
+
+            <a href="{% url 'doubts:doubt_list' %}" class="btn btn-ghost btn-sm w-100 mt-3">Back to All Doubts</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

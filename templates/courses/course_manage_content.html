@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ course.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ course.title }}{% endblock %}
+{% block page_subtitle %}Manage modules, lessons, study materials, and enrolled students{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'courses:learn' course.slug %}" class="btn btn-ghost btn-sm"><i class="bi bi-eye me-1"></i> Preview Workspace</a>
+        <a href="{% url 'courses:edit' course.slug %}" class="btn btn-ghost btn-sm"><i class="bi bi-pencil me-1"></i> Edit Details</a>
+        <form method="post" action="{% url 'courses:toggle_publish' course.slug %}" class="m-0">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm {% if course.is_published %}btn-outline-secondary{% else %}btn-teal{% endif %}">
+                <i class="bi bi-{% if course.is_published %}eye-slash{% else %}globe{% endif %} me-1"></i>
+                {% if course.is_published %}Unpublish Course{% else %}Publish Course{% endif %}
+            </button>
+        </form>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'examinations:exam_create' %}" class="btn btn-primary-smart btn-sm"><i class="bi bi-camera-video me-1"></i> Create Exam</a>
+        <a href="{% url 'assessments:ai_quiz_generator' %}" class="btn btn-violet btn-sm"><i class="bi bi-magic me-1"></i> AI Quiz Generator</a>
+        <a href="{% url 'assessments:assignment_create' %}" class="btn btn-teal btn-sm"><i class="bi bi-plus-lg me-1"></i> Add Assignment</a>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Add Module Form -->
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-collection text-primary me-2"></i>Add Course Module</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_module">
+                <div class="row g-2">
+                    {% for field in module_form %}
+                    <div class="col-md-{% if field.name == 'order' %}4{% elif field.name == 'title' %}8{% else %}12{% endif %}">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-primary-smart btn-sm mt-3">Add Module</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Lesson Form -->
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-play-btn text-primary me-2"></i>Add New Lesson</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_lesson">
+                <div class="row g-2">
+                    {% for field in lesson_form %}
+                    <div class="col-md-{% if field.name in 'module,title,video_url,content' %}12{% else %}6{% endif %}">
+                        {% if field.field.widget.input_type == 'checkbox' %}
+                            <div class="form-check mt-2">{{ field }} <label class="form-check-label small">{{ field.label }}</label></div>
+                        {% else %}
+                            <label class="form-label small fw-semibold">{{ field.label }}</label>
+                            {{ field }}
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-primary-smart btn-sm mt-3">Add Lesson</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Upload Study Material Form -->
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3"><i class="bi bi-file-earmark-arrow-up text-teal me-2"></i>Upload Study Material</h6>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_material">
+                <div class="row g-2">
+                    {% for field in material_form %}
+                    <div class="col-md-{% if field.name in 'title,content_text,external_url,file' %}12{% else %}6{% endif %}">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-teal btn-sm mt-3">Upload Material</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            {% if modules %}
+            <h6 class="fw-bold mb-3">Modules ({{ modules.count }})</h6>
+            {% for m in modules %}
+            <div class="p-3 rounded-3 border bg-light bg-opacity-50 d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <div class="fw-semibold small">Module {{ m.order }}: {{ m.title }}</div>
+                    <div class="text-muted" style="font-size: 0.74rem;">{{ m.lessons.count }} lesson{{ m.lessons.count|pluralize }}</div>
+                </div>
+                <form method="post" action="{% url 'courses:delete_module' course.slug m.id %}" onsubmit="return confirm('Remove this module? Lessons inside will be ungrouped.');">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+            {% endfor %}
+            <hr class="my-3">
+            {% endif %}
+
+            <h6 class="fw-bold mb-3">Curriculum Lessons ({{ lessons.count }})</h6>
+            {% for l in lessons %}
+            <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <div class="fw-semibold small">
+                        {{ l.order }}. {{ l.title }}
+                        {% if l.module %}<span class="badge badge-soft-ocean ms-1">{{ l.module.title }}</span>{% endif %}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.75rem;">{{ l.duration_minutes }}m {% if l.video_url %}&bull; Video attached{% endif %}</div>
+                </div>
+                <form method="post" action="{% url 'courses:delete_lesson' course.slug l.id %}">
+                    {% csrf_token %}
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No lessons added yet.</div>
+            {% endfor %}
+
+            <h6 class="fw-bold mt-4 mb-3">Uploaded Materials ({{ materials.count }})</h6>
+            {% for m in materials %}
+            <div class="p-2 px-3 rounded-3 bg-light d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <span class="badge badge-soft-violet me-1">{{ m.get_material_type_display }}</span>
+                    <span class="small fw-semibold">{{ m.title }}</span>
+                </div>
+                <div class="d-flex gap-1">
+                    {% if m.file %}
+                    <a href="{% url 'courses:download_material' course.slug m.id %}" class="btn btn-sm btn-ghost"><i class="bi bi-download"></i></a>
+                    {% endif %}
+                    <form method="post" action="{% url 'courses:delete_material' course.slug m.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No study materials uploaded yet.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Enrolled Students ({{ enrollments.count }})</h6>
+            <div class="table-responsive">
+                <table class="table table-smart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Progress</th>
+                            <th>Enrolled</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for e in enrollments %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold small">{{ e.student.display_name }}</div>
+                                <div class="text-muted" style="font-size: 0.74rem;">{{ e.student.email }}</div>
+                            </td>
+                            <td style="min-width: 120px;">
+                                <div class="progress progress-smart"><div class="progress-bar" style="width: {{ e.progress_percent }}%;"></div></div>
+                                <div class="small text-muted mt-1">{{ e.progress_percent }}%</div>
+                            </td>
+                            <td class="small text-muted">{{ e.enrolled_at|date:"M d, Y" }}</td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'courses:remove_student' course.slug e.student.id %}" onsubmit="return confirm('Remove this student from the course?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Remove student"><i class="bi bi-person-x"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-3">No students enrolled yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

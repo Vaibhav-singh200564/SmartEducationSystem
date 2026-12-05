@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Assignments — EduPulse AI{% endblock %}
+{% block page_title %}Assignments{% endblock %}
+{% block page_subtitle %}Track deadlines, submit work, and review grades &amp; feedback{% endblock %}
+
+{% block content %}
+{% if user.is_teacher %}
+<div class="d-flex justify-content-end mb-4">
+    <a href="{% url 'assessments:assignment_create' %}" class="btn btn-primary-smart"><i class="bi bi-plus-lg me-1"></i> Create Assignment</a>
+</div>
+{% endif %}
+
+<div class="smart-card p-4">
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>Assignment</th>
+                    <th>Course</th>
+                    <th>Due Date</th>
+                    <th>Max Marks</th>
+                    {% if user.is_student %}<th>Status</th>{% endif %}
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in assignment_rows %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ row.assignment.title }}</div>
+                        <div class="small text-muted">{{ row.assignment.description|truncatewords:14 }}</div>
+                    </td>
+                    <td><span class="badge badge-soft-navy">{{ row.assignment.course.title }}</span></td>
+                    <td class="small {% if row.assignment.is_overdue %}text-danger fw-semibold{% endif %}">
+                        {{ row.assignment.due_date|date:"M d, Y H:i" }}
+                    </td>
+                    <td class="small fw-semibold">{{ row.assignment.max_marks }}</td>
+                    {% if user.is_student %}
+                    <td>
+                        {% if row.submission %}
+                            <span class="badge {% if row.submission.status == 'graded' %}badge-soft-teal{% else %}badge-soft-violet{% endif %}">
+                                {{ row.submission.get_status_display }}
+                                {% if row.submission.marks_obtained is not None %} ({{ row.submission.marks_obtained }}/{{ row.assignment.max_marks }}){% endif %}
+                            </span>
+                        {% else %}
+                            <span class="badge badge-soft-amber">Not Submitted</span>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                    <td class="text-end">
+                        {% if user.is_teacher %}
+                            <a href="{% url 'assessments:assignment_evaluate' row.assignment.id %}" class="btn btn-sm btn-primary-smart">Evaluate Submissions</a>
+                        {% else %}
+                            <a href="{% url 'assessments:assignment_detail' row.assignment.id %}" class="btn btn-sm btn-primary-smart">
+                                {% if row.submission %}View / Update{% else %}Submit{% endif %}
+                            </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No assignments available yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

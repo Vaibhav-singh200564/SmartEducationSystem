@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Review & Publish Quiz — EduPulse AI{% endblock %}
+{% block page_title %}Review Generated Quiz{% endblock %}
+{% block page_subtitle %}{{ quiz.title }} &bull; Edit questions, answers, and explanations before publishing{% endblock %}
+
+{% block content %}
+<form method="post">
+    {% csrf_token %}
+    <div class="smart-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <span class="badge {% if quiz.is_published %}badge-soft-teal{% else %}badge-soft-amber{% endif %} me-2">
+                {% if quiz.is_published %}Published{% else %}Draft — Not Visible to Students{% endif %}
+            </span>
+            <span class="small text-muted">{{ questions|length }} question(s) ready for review</span>
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" name="action" value="save" class="btn btn-ghost">Save Edits</button>
+            <button type="submit" name="action" value="publish" class="btn btn-teal">
+                <i class="bi bi-send-check me-1"></i> Save &amp; Publish Quiz
+            </button>
+        </div>
+    </div>
+
+    {% for q in questions %}
+    <div class="smart-card p-4 mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="badge badge-soft-violet">Question {{ forloop.counter }}</span>
+            <label class="form-check small text-danger">
+                <input type="checkbox" name="delete_{{ q.id }}" value="1" class="form-check-input"> Remove question
+            </label>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small fw-semibold">Question Prompt</label>
+            <textarea name="prompt_{{ q.id }}" rows="2" class="form-control smart-input">{{ q.prompt }}</textarea>
+        </div>
+        <div class="row g-2 mb-3">
+            <div class="col-md-6">
+                <label class="form-label small">Option A</label>
+                <input type="text" name="option_a_{{ q.id }}" value="{{ q.option_a }}" class="form-control smart-input">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Option B</label>
+                <input type="text" name="option_b_{{ q.id }}" value="{{ q.option_b }}" class="form-control smart-input">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Option C</label>
+                <input type="text" name="option_c_{{ q.id }}" value="{{ q.option_c }}" class="form-control smart-input">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small">Option D</label>
+                <input type="text" name="option_d_{{ q.id }}" value="{{ q.option_d }}" class="form-control smart-input">
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Correct Answer</label>
+                <select name="correct_{{ q.id }}" class="form-select smart-input">
+                    <option value="A" {% if q.correct_option == 'A' %}selected{% endif %}>Option A</option>
+                    <option value="B" {% if q.correct_option == 'B' %}selected{% endif %}>Option B</option>
+                    <option value="C" {% if q.correct_option == 'C' %}selected{% endif %}>Option C</option>
+                    <option value="D" {% if q.correct_option == 'D' %}selected{% endif %}>Option D</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Topic Tag</label>
+                <input type="text" name="topic_{{ q.id }}" value="{{ q.topic_tag }}" class="form-control smart-input">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">Explanation</label>
+                <input type="text" name="explanation_{{ q.id }}" value="{{ q.explanation }}" class="form-control smart-input">
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</form>
+{% endblock %}

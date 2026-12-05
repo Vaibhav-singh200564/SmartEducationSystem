@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Evaluate Submissions: {{ assignment.title }} — EduPulse AI{% endblock %}
+{% block page_title %}Evaluate: {{ assignment.title }}{% endblock %}
+{% block page_subtitle %}{{ assignment.course.title }} &bull; Max Marks: {{ assignment.max_marks }} &bull; {{ submissions.count }}/{{ enrolled_count }} Submitted{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column gap-3">
+    {% for sub in submissions %}
+    <div class="smart-card p-4">
+        <div class="row g-4 align-items-start">
+            <div class="col-lg-6">
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 0.78rem;">{{ sub.student.initials }}</div>
+                    <div>
+                        <div class="fw-bold">{{ sub.student.display_name }}</div>
+                        <div class="small text-muted">
+                            Submitted {{ sub.updated_at|date:"M d, Y H:i" }}
+                            {% if sub.is_late %}<span class="badge badge-soft-rose ms-1">Late</span>{% endif %}
+                        </div>
+                    </div>
+                    <span class="badge ms-auto {% if sub.status == 'graded' %}badge-soft-teal{% elif sub.status == 'resubmit' %}badge-soft-rose{% else %}badge-soft-amber{% endif %}">
+                        {{ sub.get_status_display }}
+                    </span>
+                </div>
+                {% if sub.student_comment %}
+                <div class="small text-muted mb-2"><i class="bi bi-chat-quote me-1"></i>Note: "{{ sub.student_comment }}"</div>
+                {% endif %}
+                {% if sub.submission_text %}
+                <div class="p-3 rounded-3 bg-light border small mb-2" style="white-space: pre-line;">{{ sub.submission_text }}</div>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% if sub.file %}
+                    <a href="{% url 'assessments:submission_file_download' sub.id %}" class="btn btn-sm btn-ghost">
+                        <i class="bi bi-download me-1"></i> Download Student File
+                    </a>
+                    {% endif %}
+                    {% if sub.graded_file %}
+                    <a href="{% url 'assessments:submission_file_download' sub.id %}?kind=graded" class="btn btn-sm btn-outline-success">
+                        <i class="bi bi-file-earmark-check me-1"></i> Graded File Attached
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <form method="post" enctype="multipart/form-data" class="p-3 rounded-3 border bg-light bg-opacity-50">
+                    {% csrf_token %}
+                    <input type="hidden" name="submission_id" value="{{ sub.id }}">
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-semibold">Marks (0-{{ assignment.max_marks }})</label>
+                            <input type="number" step="0.5" min="0" max="{{ assignment.max_marks }}" name="marks_obtained" value="{{ sub.marks_obtained|default_if_none:'' }}" class="form-control smart-input">
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-semibold">Evaluation Status</label>
+                            <select name="status" class="form-select smart-input">
+                                <option value="graded" {% if sub.status == 'graded' %}selected{% endif %}>Graded</option>
+                                <option value="resubmit" {% if sub.status == 'resubmit' %}selected{% endif %}>Returned for Correction</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Feedback</label>
+                            <textarea name="feedback" rows="2" class="form-control smart-input" placeholder="Feedback for student...">{{ sub.feedback }}</textarea>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Attach Annotated / Graded File (Optional)</label>
+                            <input type="file" name="graded_file" class="form-control form-control-sm smart-input">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary-smart btn-sm mt-2">Save Evaluation &amp; Notify Student</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="smart-card p-5 text-center text-muted">No students have submitted this assignment yet.</div>
+    {% endfor %}
+</div>
+{% endblock %}

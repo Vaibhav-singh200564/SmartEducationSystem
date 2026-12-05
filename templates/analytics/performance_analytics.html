@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}Performance Analytics — EduPulse AI{% endblock %}
+{% block page_title %}Performance Analytics{% endblock %}
+{% block page_subtitle %}Real-time insights across examinations, quizzes, assignments, attendance, and weekly activity{% endblock %}
+
+{% block content %}
+{% if role_mode == 'student' or role_mode == 'teacher' %}
+<div class="smart-card p-3 px-4 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Filter by Course</label>
+            <select name="course" class="form-select form-select-sm smart-input">
+                <option value="">All Courses</option>
+                {% for c in filter_courses %}
+                    <option value="{{ c.id }}" {% if course_filter == c.id|stringformat:"s" %}selected{% endif %}>{{ c.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% if role_mode == 'student' %}
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">From Date</label>
+            <input type="date" name="date_from" value="{{ date_from }}" class="form-control form-control-sm smart-input">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">To Date</label>
+            <input type="date" name="date_to" value="{{ date_to }}" class="form-control form-control-sm smart-input">
+        </div>
+        {% endif %}
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary-smart btn-sm w-100">Apply</button>
+            {% if course_filter or date_from or date_to %}
+                <a href="{% url 'analytics:home' %}" class="btn btn-ghost btn-sm"><i class="bi bi-x-lg"></i></a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+{% endif %}
+
+{% if role_mode == 'student' %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-value text-primary">{{ metrics.avg_exam_score }}%</div>
+            <div class="stat-label">Exam Average</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-value">{{ metrics.avg_quiz_score }}%</div>
+            <div class="stat-label">Quiz Average</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card">
+            <div class="stat-value">{{ metrics.avg_assignment_score }}%</div>
+            <div class="stat-label">Assignment Average</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-6 col-xl">
+        <div class="stat-card">
+            <div class="stat-value">{{ metrics.attendance_percentage }}%</div>
+            <div class="stat-label">Attendance Rate</div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl">
+        <div class="stat-card">
+            <div class="stat-value">{{ metrics.weekly_activity.total }}</div>
+            <div class="stat-label">Weekly Actions</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Examinations &amp; Quiz Score Progression</h6>
+            <div style="height: 250px;"><canvas id="quizTrendChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Weekly Learning Activity (Last 7 Days)</h6>
+            <div style="height: 250px;"><canvas id="weeklyActivityChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Assignment Marks &amp; Topic Accuracy</h6>
+            <div style="height: 250px;"><canvas id="topicMasteryChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Course Completion &amp; Attendance Trend</h6>
+            <div style="height: 250px;"><canvas id="courseCompletionChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Strengths &amp; Areas Needing Improvement</h6>
+            <div class="mb-3">
+                <div class="small fw-semibold text-success mb-2"><i class="bi bi-trophy me-1"></i> Strong Areas</div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for t in metrics.topic_analysis.strong_topics %}
+                        <span class="badge badge-soft-teal px-3 py-2">{{ t.topic }} ({{ t.average }}%)</span>
+                    {% empty %}
+                        <span class="small text-muted">Complete quizzes or exams to identify strong subjects.</span>
+                    {% endfor %}
+                </div>
+            </div>
+            <div>
+                <div class="small fw-semibold text-danger mb-2"><i class="bi bi-exclamation-circle me-1"></i> Focus Areas</div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for t in metrics.topic_analysis.weak_topics %}
+                        <span class="badge badge-soft-rose px-3 py-2">{{ t.topic }} ({{ t.average }}%)</span>
+                    {% empty %}
+                        <span class="small text-muted">No weak topics detected from recorded attempts.</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Recommended Next Steps</h6>
+            {% for rec in recommendations %}
+            <div class="p-3 rounded-3 border mb-2">
+                <div class="fw-semibold small">{{ rec.title }}</div>
+                <div class="small text-muted">{{ rec.reason }}</div>
+            </div>
+            {% empty %}
+            <div class="small text-muted">No active recommendations right now.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% elif role_mode == 'teacher' %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-value">{{ metrics.total_courses }}</div><div class="stat-label">Assigned Courses</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-value">{{ metrics.total_students }}</div><div class="stat-label">Enrolled Students</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-value">{{ metrics.avg_class_performance }}%</div><div class="stat-label">Class Assessment Average</div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card"><div class="stat-value">{{ metrics.pending_evaluations_count }}</div><div class="stat-label">Pending Evaluations</div></div>
+    </div>
+</div>
+
+<div class="smart-card p-4 mb-4">
+    <h6 class="fw-bold mb-3">Course Performance Comparison</h6>
+    <div style="height: 290px;"><canvas id="teacherAnalyticsChart"></canvas></div>
+</div>
+
+<div class="smart-card p-4">
+    <h6 class="fw-bold mb-3">Student Progress Roster</h6>
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr><th>Student</th><th>Course</th><th>Progress</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for e in enrollments %}
+                <tr>
+                    <td class="fw-semibold small">{{ e.student.display_name }}</td>
+                    <td class="small">{{ e.course.title }}</td>
+                    <td style="min-width: 150px;">
+                        <div class="progress progress-smart"><div class="progress-bar" style="width: {{ e.progress_percent }}%;"></div></div>
+                    </td>
+                    <td class="small">{{ e.progress_percent }}%</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No enrollment data yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Enrollments by Category</h6>
+            <div style="height: 270px;"><canvas id="adminCatEnrChart"></canvas></div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">User Role Distribution</h6>
+            <div style="height: 270px;"><canvas id="adminUserRoleChart"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="smart-card p-4">
+    <h6 class="fw-bold mb-3">Top Courses by Enrollment</h6>
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead><tr><th>Course</th><th>Instructor</th><th>Enrollments</th><th>Avg Quiz Score</th></tr></thead>
+            <tbody>
+                {% for c in top_courses %}
+                <tr>
+                    <td class="fw-semibold small">{{ c.title }}</td>
+                    <td class="small">{{ c.teacher.display_name }}</td>
+                    <td class="small">{{ c.student_count }}</td>
+                    <td class="small">{{ c.avg_score|default:0|floatformat:1 }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const payload = {{ chart_json|safe }};
+const mode = '{{ role_mode }}';
+
+if (mode === 'student') {
+    const scoreLabels = payload.exam_labels.length ? payload.exam_labels : (payload.quiz_labels.length ? payload.quiz_labels : ['No Attempts Yet']);
+    new Chart(document.getElementById('quizTrendChart'), {
+        type: 'line',
+        data: {
+            labels: scoreLabels,
+            datasets: [
+                {
+                    label: 'Quiz Score (%)',
+                    data: payload.quiz_scores.length ? payload.quiz_scores : [0],
+                    borderColor: '#0275b8',
+                    backgroundColor: 'rgba(2, 117, 184, 0.12)',
+                    fill: true,
+                    tension: 0.3,
+                },
+                {
+                    label: 'Exam Score (%)',
+                    data: payload.exam_scores.length ? payload.exam_scores : [],
+                    borderColor: '#0d9488',
+                    backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                    fill: false,
+                    tension: 0.3,
+                }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+
+    new Chart(document.getElementById('weeklyActivityChart'), {
+        type: 'bar',
+        data: {
+            labels: payload.weekly_labels,
+            datasets: [{
+                label: 'Learning Actions',
+                data: payload.weekly_counts,
+                backgroundColor: '#0ea5e9',
+                borderRadius: 6,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+
+    new Chart(document.getElementById('topicMasteryChart'), {
+        type: 'bar',
+        data: {
+            labels: payload.assignment_labels.length ? payload.assignment_labels : (payload.topic_labels.length ? payload.topic_labels : ['No Data']),
+            datasets: [
+                {
+                    label: payload.assignment_labels.length ? 'Assignment Marks (%)' : 'Topic Accuracy (%)',
+                    data: payload.assignment_labels.length ? payload.assignment_scores : (payload.topic_scores.length ? payload.topic_scores : [0]),
+                    backgroundColor: '#0d9488',
+                    borderRadius: 6,
+                }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+
+    new Chart(document.getElementById('courseCompletionChart'), {
+        type: 'bar',
+        data: {
+            labels: payload.course_labels.length ? payload.course_labels : ['No Courses'],
+            datasets: [{
+                label: 'Course Completion (%)',
+                data: payload.course_progress.length ? payload.course_progress : [0],
+                backgroundColor: '#1e3a5f',
+                borderRadius: 6,
+            }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+} else if (mode === 'teacher') {
+    new Chart(document.getElementById('teacherAnalyticsChart'), {
+        type: 'bar',
+        data: {
+            labels: payload.course_labels.length ? payload.course_labels : ['No Courses'],
+            datasets: [
+                { label: 'Avg Quiz Score (%)', data: payload.course_scores.length ? payload.course_scores : [0], backgroundColor: '#0275b8', borderRadius: 6 },
+                { label: 'Avg Completion (%)', data: payload.course_completion.length ? payload.course_completion : [0], backgroundColor: '#0d9488', borderRadius: 6 }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } } }
+    });
+} else {
+    new Chart(document.getElementById('adminCatEnrChart'), {
+        type: 'bar',
+        data: {
+            labels: payload.category_labels.length ? payload.category_labels : ['General'],
+            datasets: [{ label: 'Enrollments', data: payload.category_enrollments.length ? payload.category_enrollments : [0], backgroundColor: '#0275b8', borderRadius: 8 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+    new Chart(document.getElementById('adminUserRoleChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Students', 'Teachers', 'Admins'],
+            datasets: [{ data: payload.role_counts, backgroundColor: ['#0d9488', '#0275b8', '#0f172a'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+</script>
+{% endblock %}

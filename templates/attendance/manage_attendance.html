@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Attendance Management — EduPulse AI{% endblock %}
+{% block page_title %}Attendance Management{% endblock %}
+{% block page_subtitle %}Create class sessions, mark student attendance, and export course reports{% endblock %}
+
+{% block content %}
+<div class="smart-card p-4 mb-4">
+    <form method="get" class="row g-3 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Course</label>
+            <select name="course" class="form-select smart-input">
+                {% for c in courses %}
+                    <option value="{{ c.id }}" {% if selected_course and c.id == selected_course.id %}selected{% endif %}>{{ c.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Session Date</label>
+            <input type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" class="form-control smart-input">
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary-smart w-100">Load Session</button>
+        </div>
+        {% if selected_course and user.is_teacher %}
+        <div class="col-md-2">
+            <a href="{% url 'attendance:export_csv' selected_course.id %}" class="btn btn-ghost w-100">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+{% if selected_course %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Session: {{ selected_course.title }} ({{ selected_date|date:"M d, Y" }})</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="course_id" value="{{ selected_course.id }}">
+                <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Session Topic (Optional)</label>
+                    <input type="text" name="session_topic" value="{{ session_obj.topic|default:'' }}" placeholder="e.g. Lecture 4: Neural Network Optimization" class="form-control smart-input">
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-smart mb-3">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Status</th>
+                                <th>Remarks</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in roster %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold small">{{ row.student.display_name }}</div>
+                                    <div class="text-muted" style="font-size: 0.74rem;">{{ row.student.email }}</div>
+                                </td>
+                                <td>
+                                    <select name="status_{{ row.student.id }}" class="form-select form-select-sm smart-input">
+                                        {% for val, label in status_choices %}
+                                            <option value="{{ val }}" {% if row.status == val %}selected{% endif %}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="text" name="remarks_{{ row.student.id }}" value="{{ row.remarks }}" placeholder="Optional note..." class="form-control form-control-sm smart-input">
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted py-4">No students enrolled in this course yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if roster %}
+                <button type="submit" class="btn btn-primary-smart"><i class="bi bi-check2-all me-1"></i> Save Session Attendance</button>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Course Attendance Report</h6>
+            <div class="table-responsive">
+                <table class="table table-smart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Attended</th>
+                            <th>Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in report_rows %}
+                        <tr>
+                            <td class="small fw-semibold">{{ r.student.display_name }}</td>
+                            <td class="small">{{ r.present }}/{{ r.total }}</td>
+                            <td>
+                                <span class="badge {% if r.percentage >= 75 %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">
+                                    {{ r.percentage }}%
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No attendance statistics yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if recent_sessions %}
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Recent Sessions</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for s in recent_sessions %}
+                <a href="?course={{ selected_course.id }}&date={{ s.date|date:'Y-m-d' }}" class="p-2 px-3 rounded-3 border text-decoration-none text-dark d-flex justify-content-between align-items-center small">
+                    <span><strong>{{ s.date|date:"M d, Y" }}</strong>{% if s.topic %} &bull; {{ s.topic }}{% endif %}</span>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

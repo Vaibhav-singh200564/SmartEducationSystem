@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Learn: {{ course.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ course.title }}{% endblock %}
+{% block page_subtitle %}Course Learning Workspace &bull; Instructor: {{ course.teacher.display_name }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Left / Main Lesson Player -->
+    <div class="col-lg-8">
+        {% if current_lesson %}
+        <div class="smart-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <span class="badge badge-soft-violet mb-1">Lesson {{ current_lesson.order }}</span>
+                    <h4 class="fw-bold mb-0">{{ current_lesson.title }}</h4>
+                </div>
+                {% if user.is_student %}
+                <button
+                    type="button"
+                    id="lessonCompleteToggleBtn"
+                    data-url="{% url 'courses:toggle_lesson' course.slug current_lesson.id %}"
+                    data-lesson-id="{{ current_lesson.id }}"
+                    class="btn {% if current_lesson.id in completed_ids %}btn-teal{% else %}btn-primary-smart{% endif %}">
+                    {% if current_lesson.id in completed_ids %}
+                        <i class="bi bi-check-circle-fill me-1"></i> Completed
+                    {% else %}
+                        <i class="bi bi-check2-circle me-1"></i> Mark Complete
+                    {% endif %}
+                </button>
+                {% endif %}
+            </div>
+
+            {% if current_lesson.embed_video_url %}
+            <div class="ratio ratio-16x9 rounded-4 overflow-hidden mb-4 bg-dark">
+                <iframe src="{{ current_lesson.embed_video_url }}" title="{{ current_lesson.title }}" allowfullscreen></iframe>
+            </div>
+            {% endif %}
+
+            <div class="mb-4">
+                <h6 class="fw-bold mb-2">Lesson Notes</h6>
+                <div class="text-secondary" style="white-space: pre-line;">{{ current_lesson.content|default:"Follow the video lesson and attached study materials below." }}</div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center pt-3 border-top">
+                {% if prev_lesson %}
+                    <a href="{% url 'courses:learn_lesson' course.slug prev_lesson.id %}" class="btn btn-ghost btn-sm"><i class="bi bi-arrow-left me-1"></i> Previous</a>
+                {% else %}
+                    <span></span>
+                {% endif %}
+                <a href="{% url 'ai_assistant:home' %}" class="btn btn-sm btn-violet">
+                    <i class="bi bi-stars me-1"></i> Ask AI Tutor About This Lesson
+                </a>
+                {% if next_lesson %}
+                    <a href="{% url 'courses:learn_lesson' course.slug next_lesson.id %}" class="btn btn-primary-smart btn-sm">Next Lesson <i class="bi bi-arrow-right ms-1"></i></a>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="smart-card p-5 text-center text-muted mb-4">No lessons have been added to this course yet.</div>
+        {% endif %}
+
+        <!-- Study Materials -->
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-folder2-open text-primary me-2"></i>Study Materials &amp; Resources</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for mat in lesson_materials %}
+                <div class="p-3 rounded-3 border d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <span class="badge badge-soft-teal me-2">{{ mat.get_material_type_display }}</span>
+                        <span class="fw-semibold">{{ mat.title }}</span>
+                        {% if mat.content_text %}<div class="small text-muted mt-1">{{ mat.content_text|truncatewords:26 }}</div>{% endif %}
+                    </div>
+                    <div class="d-flex gap-2">
+                        {% if mat.file %}
+                            <a href="{% url 'courses:download_material' course.slug mat.id %}" class="btn btn-sm btn-primary-smart"><i class="bi bi-download me-1"></i> Download</a>
+                        {% endif %}
+                        {% if mat.external_url %}
+                            <a href="{{ mat.external_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost"><i class="bi bi-box-arrow-up-right me-1"></i> Open Link</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No downloadable files attached to this lesson yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Sidebar: Progress + Curriculum + Quizzes/Assignments -->
+    <div class="col-lg-4 d-flex flex-column gap-4">
+        {% if enrollment %}
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold small">Course Progress</span>
+                <span class="fw-bold text-primary small" id="courseProgressText">{{ enrollment.progress_percent }}%</span>
+            </div>
+            <div class="progress progress-smart">
+                <div class="progress-bar" id="courseProgressBar" style="width: {{ enrollment.progress_percent }}%;"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Course Lessons</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for l in lessons %}
+                <a href="{% url 'courses:learn_lesson' course.slug l.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none {% if current_lesson and l.id == current_lesson.id %}border-primary bg-light{% else %}text-dark{% endif %}">
+                    <div class="small fw-semibold">
+                        {{ l.order }}. {{ l.title }}
+                        {% if l.module %}<div class="text-muted fw-normal" style="font-size: 0.72rem;">{{ l.module.title }}</div>{% endif %}
+                    </div>
+                    <span id="lesson-status-{{ l.id }}">
+                        {% if l.id in completed_ids %}
+                            <i class="bi bi-check-circle-fill text-success"></i>
+                        {% else %}
+                            <i class="bi bi-circle text-muted"></i>
+                        {% endif %}
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Quizzes &amp; Assignments</h6>
+            {% for q in quizzes %}
+            <div class="p-2 px-3 rounded-3 bg-light d-flex justify-content-between align-items-center mb-2">
+                <div class="small fw-semibold">{{ q.title }}</div>
+                {% if user.is_student %}
+                    <a href="{% url 'assessments:take_quiz' q.id %}" class="btn btn-sm btn-violet">Take Quiz</a>
+                {% endif %}
+            </div>
+            {% endfor %}
+            {% for a in assignments %}
+            <div class="p-2 px-3 rounded-3 bg-light d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <div class="small fw-semibold">{{ a.title }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">Due {{ a.due_date|date:"M d" }}</div>
+                </div>
+                <a href="{% url 'assessments:assignment_detail' a.id %}" class="btn btn-sm btn-ghost">Open</a>
+            </div>
+            {% endfor %}
+            {% if not quizzes and not assignments %}
+                <div class="small text-muted">No active assessments for this course yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

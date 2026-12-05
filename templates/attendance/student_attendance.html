@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}My Attendance — EduPulse AI{% endblock %}
+{% block page_title %}Attendance History &amp; Calendar{% endblock %}
+{% block page_subtitle %}Track your class participation, course rates, and monthly attendance calendar{% endblock %}
+
+{% block content %}
+{% if low_attendance_courses %}
+<div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4">
+    <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Low Attendance Warning</div>
+    <div class="small mt-1">
+        Your attendance is below 75% in:
+        {% for c in low_attendance_courses %}
+            <strong>{{ c.course.title }} ({{ c.percentage }}%)</strong>{% if not forloop.last %}, {% endif %}
+        {% endfor %}.
+        Please attend upcoming classes regularly.
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-value text-primary">{{ summary.percentage }}%</div>
+            <div class="stat-label">Overall Attendance</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-value">{{ summary.total_sessions }}</div>
+            <div class="stat-label">Total Classes</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-value text-success">{{ summary.present_count }}</div>
+            <div class="stat-label">Attended</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="stat-card">
+            <div class="stat-value text-danger">{{ summary.absent_count }}</div>
+            <div class="stat-label">Missed</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Course-Wise Attendance</h6>
+            {% for row in summary.per_course %}
+            <div class="p-3 rounded-3 border mb-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold small">{{ row.course.title }}</span>
+                    <span class="badge {% if row.percentage >= 75 %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">{{ row.percentage }}%</span>
+                </div>
+                <div class="progress progress-smart mb-1"><div class="progress-bar" style="width: {{ row.percentage }}%;"></div></div>
+                <div class="small text-muted">{{ row.present }}/{{ row.total }} attended &bull; {{ row.absent }} missed</div>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No attendance records logged yet.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Attendance Calendar &mdash; {{ month_label }}</h6>
+                <div class="d-flex gap-1">
+                    <a href="?month={{ prev_month }}" class="btn btn-sm btn-ghost" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+                    <a href="?month={{ next_month }}" class="btn btn-sm btn-ghost" title="Next month"><i class="bi bi-chevron-right"></i></a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-bordered text-center align-middle mb-0" style="font-size: 0.78rem;">
+                    <thead class="bg-light">
+                        <tr>
+                            <th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for week in calendar_weeks %}
+                        <tr>
+                            {% for cell in week %}
+                            <td style="height: 54px; vertical-align: top;">
+                                {% if cell.day %}
+                                    <div class="fw-semibold text-muted mb-1">{{ cell.day }}</div>
+                                    {% for rec in cell.records %}
+                                        <span class="badge d-block text-truncate mb-1 {% if rec.status == 'present' %}bg-success{% elif rec.status == 'late' %}bg-warning text-dark{% elif rec.status == 'excused' %}bg-info text-dark{% else %}bg-danger{% endif %}"
+                                              style="font-size: 0.65rem;" title="{{ rec.course.title }}: {{ rec.get_status_display }}">
+                                            {{ rec.get_status_display }}
+                                        </span>
+                                    {% endfor %}
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="smart-card p-4">
+    <h6 class="fw-bold mb-3">Detailed Session Log</h6>
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Course</th>
+                    <th>Topic</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in records %}
+                <tr>
+                    <td class="small fw-semibold">{{ rec.date|date:"M d, Y" }}</td>
+                    <td class="small">{{ rec.course.title }}</td>
+                    <td class="small text-muted">{{ rec.session.topic|default:"—" }}</td>
+                    <td>
+                        <span class="badge {% if rec.status == 'present' %}badge-soft-teal{% elif rec.status == 'late' %}badge-soft-amber{% elif rec.status == 'excused' %}badge-soft-violet{% else %}badge-soft-rose{% endif %}">
+                            {{ rec.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="small text-muted">{{ rec.remarks|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No attendance sessions recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Live Doubt Sessions — EduPulse AI{% endblock %}
+{% block page_title %}Live Doubt Clearing Sessions{% endblock %}
+{% block page_subtitle %}Register for scheduled live sessions, submit pre-session questions, and join when live{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <a href="{% url 'doubts:doubt_list' %}" class="btn btn-ghost btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Doubt Threads
+    </a>
+    {% if user.is_teacher %}
+    <a href="{% url 'doubts:live_session_create' %}" class="btn btn-primary-smart btn-sm">
+        <i class="bi bi-calendar-plus me-1"></i> Schedule Live Session
+    </a>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    {% for s in sessions %}
+    <div class="col-md-6 col-lg-4">
+        <div class="smart-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="badge badge-soft-navy">{{ s.course.title }}</span>
+                <span class="badge {% if s.status == 'live' %}badge-soft-rose{% elif s.status == 'completed' %}badge-soft-teal{% else %}badge-soft-ocean{% endif %}">
+                    {{ s.get_status_display }}
+                </span>
+            </div>
+            <h5 class="fw-bold mb-1">{{ s.title }}</h5>
+            <div class="small text-primary fw-semibold mb-2">{{ s.topic }}</div>
+            <p class="small text-muted flex-grow-1">{{ s.description|default:"Interactive live Q&A session."|truncatewords:20 }}</p>
+
+            <div class="small text-muted mb-3">
+                <div><i class="bi bi-calendar-event me-1"></i>{{ s.scheduled_at|date:"M d, Y H:i" }} ({{ s.duration_minutes }} min)</div>
+                <div><i class="bi bi-person me-1"></i>Host: {{ s.teacher.display_name }}</div>
+                {% if s.id in registered_ids %}
+                <div class="text-success fw-semibold mt-1"><i class="bi bi-check-circle-fill me-1"></i>Registered</div>
+                {% endif %}
+            </div>
+
+            <a href="{% url 'doubts:live_session_detail' s.id %}" class="btn btn-primary-smart btn-sm w-100">
+                Open Session Details
+            </a>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="smart-card p-5 text-center text-muted">
+            <i class="bi bi-broadcast fs-2 d-block mb-2"></i>
+            No live doubt sessions scheduled yet.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

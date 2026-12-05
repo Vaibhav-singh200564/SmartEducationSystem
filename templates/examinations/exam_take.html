@@ -1,0 +1,624 @@
+{% extends "base.html" %}
+{% block title %}Exam: {{ exam.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ exam.title }}{% endblock %}
+{% block page_subtitle %}{{ exam.course.title }} &bull; Live Examination Workspace{% endblock %}
+
+{% block content %}
+<!-- Mandatory Fullscreen Enforcement Overlay -->
+{% if exam.require_fullscreen %}
+<div id="fullscreenEnforceOverlay" class="fullscreen-enforce-overlay">
+    <div class="smart-card p-4 p-md-5 text-center exam-overlay-card">
+        <div class="stat-icon icon-ocean mx-auto mb-3"><i class="bi bi-arrows-fullscreen"></i></div>
+        <h4 class="fw-bold mb-2">Fullscreen Mode Required</h4>
+        <p class="small text-muted mb-3">
+            This examination enforces fullscreen mode. Tab switches and fullscreen exits are monitored together; the exam is submitted after more than {{ max_integrity_violations }} violations.
+        </p>
+        <div id="fsOverlayTabStatus" class="badge badge-soft-amber mb-3 px-3 py-2">
+            Integrity Violations: <span id="fsOverlayTabCount">{{ violation_count }}</span> / {{ max_integrity_violations }}
+        </div>
+        <div>
+            <button type="button" id="enterFullscreenBtn" class="btn btn-ocean w-100 py-2">
+                <i class="bi bi-arrows-fullscreen me-1"></i> Enter Fullscreen
+            </button>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Tab Switch Warning Banner -->
+<div id="tabSwitchWarningBanner" class="alert alert-warning border-0 shadow-sm rounded-4 d-none mb-3" role="alert">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <div>
+            <div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>Exam Integrity Warning (<span id="tabBannerCount">{{ violation_count }}</span> / {{ max_integrity_violations }})</div>
+            <div class="small" id="tabBannerMsg">The exam is paused. Return to this tab and resume to continue.</div>
+        </div>
+    </div>
+</div>
+
+<div id="integrityPauseOverlay" class="fullscreen-enforce-overlay d-none" style="z-index: 2010;" role="dialog" aria-modal="true" aria-labelledby="integrityPauseTitle">
+    <div class="smart-card p-4 p-md-5 text-center exam-overlay-card">
+        <div class="stat-icon icon-ocean mx-auto mb-3"><i class="bi bi-shield-exclamation"></i></div>
+        <h4 class="fw-bold mb-2" id="integrityPauseTitle">Examination Paused</h4>
+        <p class="small text-muted mb-3" id="integrityPauseMessage">
+            A focus or fullscreen violation was detected. Your timer is paused. Return to this tab and restore fullscreen to resume.
+        </p>
+        <div class="badge badge-soft-amber mb-3 px-3 py-2">
+            Integrity Violations: <span id="pauseOverlayViolationCount">{{ violation_count }}</span> / {{ max_integrity_violations }}
+        </div>
+        <div id="resumeExamStatus" class="small text-danger mb-3" aria-live="polite"></div>
+        <button type="button" id="resumeExamBtn" class="btn btn-ocean w-100 py-2">
+            <i class="bi bi-play-fill me-1"></i> Return &amp; Resume Exam
+        </button>
+    </div>
+</div>
+
+<!-- Camera Disconnection Warning Banner (Blocks exam interaction if mandatory camera drops) -->
+{% if exam.require_camera %}
+<div id="cameraWarningBanner" class="alert alert-danger border-0 shadow-sm rounded-4 d-none mb-4" role="alert">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+            <div class="fw-bold"><i class="bi bi-camera-video-off-fill me-2"></i>Camera Disconnected or Permission Revoked</div>
+            <div class="small">Camera monitoring is mandatory for this examination. This interruption has been recorded. Please reconnect your camera to resume answering.</div>
+        </div>
+        <button type="button" id="reconnectCameraBtn" class="btn btn-sm btn-danger fw-bold">
+            <i class="bi bi-arrow-clockwise me-1"></i> Reconnect Camera
+        </button>
+    </div>
+</div>
+{% endif %}
+
+<!-- Top Examination Status Bar -->
+<div class="smart-card p-3 px-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3 exam-status-bar">
+    <div class="d-flex align-items-center gap-3 flex-wrap exam-status-summary">
+        <span class="badge badge-soft-navy">Question <span id="currentQNum">1</span> of {{ questions|length }}</span>
+        <div class="small text-muted">
+            Answered: <strong id="answeredCountDisplay">0</strong> / {{ questions|length }}
+        </div>
+        <div class="progress progress-smart exam-progress">
+            <div class="progress-bar" id="examProgressBar" style="width: 0%;"></div>
+        </div>
+        <span class="badge {% if violation_count > 0 %}badge-soft-rose{% else %}badge-soft-amber{% endif %}" id="tabSwitchCounterBadge">
+            Integrity Violations: <span id="tabCountDisplay">{{ violation_count }}</span>/{{ max_integrity_violations }}
+        </span>
+    </div>
+
+    <div class="d-flex align-items-center gap-3 exam-status-actions">
+        {% if exam.require_fullscreen %}
+        <button type="button" id="fullscreenToggleBtn" class="btn btn-sm btn-ghost">
+            <i class="bi bi-arrows-fullscreen me-1"></i> Fullscreen
+        </button>
+        {% endif %}
+        <div class="px-3 py-1 rounded-3 bg-light border d-flex align-items-center gap-2 fw-bold text-primary exam-timer">
+            <i class="bi bi-stopwatch"></i>
+            <span id="examTimerDisplay">--:--</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary-smart" data-bs-toggle="modal" data-bs-target="#confirmSubmitModal">
+            Submit Exam
+        </button>
+    </div>
+</div>
+
+<div class="row g-4" id="examWorkspaceGrid">
+    <!-- Main Question Area -->
+    <div class="col-lg-8">
+        <form method="post" id="examSubmitForm">
+            {% csrf_token %}
+            <input type="hidden" name="auto_submit" id="autoSubmitFlag" value="0">
+
+            <div id="questionsContainer">
+                {% for q in questions %}
+                <div class="smart-card p-4 exam-question-card exam-question-slide {% if not forloop.first %}d-none{% endif %}" data-q-index="{{ forloop.counter0 }}" data-q-id="{{ q.id }}">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                        <span class="badge badge-soft-ocean">Question {{ forloop.counter }}</span>
+                        <span class="badge badge-soft-navy">{{ q.marks }} Mark{{ q.marks|pluralize }}</span>
+                    </div>
+                    <h5 class="fw-bold mb-4" style="line-height: 1.45;">{{ q.prompt }}</h5>
+
+                    <div class="d-grid gap-2">
+                        <label class="p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer exam-option-label">
+                            <input type="radio" name="question_{{ q.id }}" value="A" class="form-check-input mt-0 exam-radio" data-q-id="{{ q.id }}">
+                            <span><strong>A.</strong> {{ q.option_a }}</span>
+                        </label>
+                        <label class="p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer exam-option-label">
+                            <input type="radio" name="question_{{ q.id }}" value="B" class="form-check-input mt-0 exam-radio" data-q-id="{{ q.id }}">
+                            <span><strong>B.</strong> {{ q.option_b }}</span>
+                        </label>
+                        <label class="p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer exam-option-label">
+                            <input type="radio" name="question_{{ q.id }}" value="C" class="form-check-input mt-0 exam-radio" data-q-id="{{ q.id }}">
+                            <span><strong>C.</strong> {{ q.option_c }}</span>
+                        </label>
+                        <label class="p-3 rounded-3 border d-flex align-items-center gap-3 cursor-pointer exam-option-label">
+                            <input type="radio" name="question_{{ q.id }}" value="D" class="form-check-input mt-0 exam-radio" data-q-id="{{ q.id }}">
+                            <span><strong>D.</strong> {{ q.option_d }}</span>
+                        </label>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3 exam-question-navigation">
+                <button type="button" id="prevQuestionBtn" class="btn btn-ghost" disabled>
+                    <i class="bi bi-arrow-left me-1"></i> Previous
+                </button>
+                <span class="small text-muted" id="autoSaveStatus">Answers auto-save when selected</span>
+                <button type="button" id="nextQuestionBtn" class="btn btn-primary-smart">
+                    Next <i class="bi bi-arrow-right ms-1"></i>
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Right Sidebar: Question Palette + Live Camera Monitor -->
+    <div class="col-lg-4 d-flex flex-column gap-4 exam-sidebar">
+        {% if exam.require_camera %}
+        <div class="smart-card p-3">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-bold"><i class="bi bi-camera-video text-primary me-1"></i> Live Camera Preview</span>
+                <span id="liveCamStatusBadge" class="badge badge-soft-amber" style="font-size: 0.7rem;">Initializing...</span>
+            </div>
+            <div class="rounded-3 overflow-hidden bg-dark exam-camera-frame">
+                <video id="examLiveVideo" autoplay muted playsinline class="w-100 h-100 object-fit-cover"></video>
+            </div>
+            <div class="text-muted mt-2" style="font-size: 0.72rem;">
+                Live preview only &mdash; no video is recorded or stored.
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Question Palette</h6>
+            <div class="d-flex flex-wrap gap-2 exam-question-palette" id="questionPalette">
+                {% for q in questions %}
+                <button type="button"
+                    class="btn btn-sm palette-btn {% if forloop.first %}btn-primary-smart{% else %}btn-ghost{% endif %}"
+                    data-target-index="{{ forloop.counter0 }}"
+                    data-q-id="{{ q.id }}">
+                    {{ forloop.counter }}
+                </button>
+                {% endfor %}
+            </div>
+            <div class="d-flex flex-wrap gap-3 mt-3 pt-3 border-top small text-muted" style="font-size: 0.75rem;">
+                <span><span class="badge bg-primary">&nbsp;</span> Current</span>
+                <span><span class="badge bg-success">&nbsp;</span> Answered</span>
+                <span><span class="badge bg-light border text-dark">&nbsp;</span> Unanswered</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Manual Submit Confirmation Modal -->
+<div class="modal fade" id="confirmSubmitModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">Submit Examination?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body small text-secondary">
+                You have answered <strong id="modalAnsweredCount">0</strong> out of <strong>{{ questions|length }}</strong> questions.
+                Once submitted, you cannot change your answers for this attempt.
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Return to Exam</button>
+                <button type="button" id="confirmFinalSubmitBtn" class="btn btn-primary-smart btn-sm">Confirm &amp; Submit</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const totalQuestions = {{ questions|length }};
+const savedAnswers = {{ saved_answers_json|safe }};
+let remainingSeconds = {{ remaining_seconds }};
+const requireCamera = {{ exam.require_camera|yesno:"true,false" }};
+const requireFullscreen = {{ exam.require_fullscreen|yesno:"true,false" }};
+let examPaused = {{ is_paused|yesno:"true,false" }};
+const saveAnswerUrl = '{% url "examinations:save_answer" attempt.id %}';
+const monitorEventUrl = '{% url "examinations:monitoring_event" attempt.id %}';
+const resumeExamUrl = '{% url "examinations:resume" attempt.id %}';
+
+let currentIndex = 0;
+let examSubmitting = false;
+const reportedViolationTypes = new Set();
+
+async function postMonitoringEvent(eventType, details = '') {
+    try {
+        const res = await fetch(monitorEventUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken'),
+            },
+            body: JSON.stringify({ event_type: eventType, details: details }),
+            keepalive: true,
+        });
+        if (!res.ok) return null;
+        return await res.json();
+    } catch {
+        return null;
+    }
+}
+
+// 1. Hydrate saved answers & update progress/palette
+function refreshProgressAndPalette() {
+    let answeredCount = 0;
+    document.querySelectorAll('.palette-btn').forEach((btn, idx) => {
+        const qId = btn.dataset.qId;
+        const isAnswered = Boolean(savedAnswers[qId]);
+        if (isAnswered) answeredCount++;
+
+        btn.classList.remove('btn-primary-smart', 'btn-teal', 'btn-ghost');
+        if (idx === currentIndex) {
+            btn.classList.add('btn-primary-smart');
+        } else if (isAnswered) {
+            btn.classList.add('btn-teal');
+        } else {
+            btn.classList.add('btn-ghost');
+        }
+    });
+
+    document.getElementById('answeredCountDisplay').textContent = answeredCount;
+    document.getElementById('modalAnsweredCount').textContent = answeredCount;
+    const pct = totalQuestions > 0 ? Math.round((answeredCount / totalQuestions) * 100) : 0;
+    document.getElementById('examProgressBar').style.width = `${pct}%`;
+}
+
+Object.entries(savedAnswers).forEach(([qId, opt]) => {
+    const radio = document.querySelector(`input.exam-radio[data-q-id="${qId}"][value="${opt}"]`);
+    if (radio) radio.checked = true;
+});
+
+function showQuestion(index) {
+    currentIndex = Math.max(0, Math.min(totalQuestions - 1, index));
+    document.querySelectorAll('.exam-question-slide').forEach((slide, i) => {
+        slide.classList.toggle('d-none', i !== currentIndex);
+    });
+    document.getElementById('currentQNum').textContent = currentIndex + 1;
+    document.getElementById('prevQuestionBtn').disabled = currentIndex === 0;
+    document.getElementById('nextQuestionBtn').disabled = currentIndex === totalQuestions - 1;
+    refreshProgressAndPalette();
+}
+
+document.getElementById('prevQuestionBtn').addEventListener('click', () => showQuestion(currentIndex - 1));
+document.getElementById('nextQuestionBtn').addEventListener('click', () => showQuestion(currentIndex + 1));
+document.querySelectorAll('.palette-btn').forEach(btn => {
+    btn.addEventListener('click', () => showQuestion(Number(btn.dataset.targetIndex)));
+});
+showQuestion(0);
+
+// 2. Auto-save on radio selection
+document.querySelectorAll('.exam-radio').forEach(radio => {
+    radio.addEventListener('change', async () => {
+        const qId = radio.dataset.qId;
+        const opt = radio.value;
+        savedAnswers[qId] = opt;
+        refreshProgressAndPalette();
+        const statusEl = document.getElementById('autoSaveStatus');
+        if (examPaused) {
+            statusEl.textContent = 'Paused — answer will be saved when you resume';
+            return;
+        }
+        statusEl.textContent = 'Saving...';
+        try {
+            const res = await fetch(saveAnswerUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken'),
+                },
+                body: JSON.stringify({ question_id: qId, option: opt }),
+            });
+            const data = await res.json();
+            if (data.auto_submitted) {
+                examSubmitting = true;
+                window.location.reload();
+                return;
+            }
+            if (data.paused) {
+                statusEl.textContent = 'Paused — return to the exam tab and resume';
+                return;
+            }
+            statusEl.textContent = 'Saved';
+        } catch {
+            statusEl.textContent = 'Saved locally (will submit with form)';
+        }
+    });
+});
+
+// 3. Countdown timer & auto-submit
+const timerDisplay = document.getElementById('examTimerDisplay');
+function renderTimer() {
+    const mins = Math.floor(remainingSeconds / 60);
+    const secs = String(remainingSeconds % 60).padStart(2, '0');
+    timerDisplay.textContent = `${String(mins).padStart(2, '0')}:${secs}`;
+    if (remainingSeconds <= 60) timerDisplay.classList.add('text-danger');
+}
+renderTimer();
+
+const timerInterval = setInterval(() => {
+    if (examSubmitting || examPaused) return;
+    remainingSeconds--;
+    renderTimer();
+    if (remainingSeconds <= 0) {
+        clearInterval(timerInterval);
+        examSubmitting = true;
+        document.getElementById('autoSubmitFlag').value = '1';
+        document.getElementById('examSubmitForm').submit();
+    }
+}, 1000);
+
+document.getElementById('confirmFinalSubmitBtn').addEventListener('click', () => {
+    examSubmitting = true;
+    if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+    }
+    document.getElementById('examSubmitForm').submit();
+});
+
+// 4. Fullscreen enforcement and server-backed integrity pauses
+const fsOverlay = document.getElementById('fullscreenEnforceOverlay');
+const enterFsBtn = document.getElementById('enterFullscreenBtn');
+const fsToggleBtn = document.getElementById('fullscreenToggleBtn');
+const pauseOverlay = document.getElementById('integrityPauseOverlay');
+const resumeExamBtn = document.getElementById('resumeExamBtn');
+const resumeStatus = document.getElementById('resumeExamStatus');
+const pauseMessage = document.getElementById('integrityPauseMessage');
+const pendingViolationEvents = new Map();
+
+function syncFullscreenUI() {
+    const isFs = Boolean(document.fullscreenElement);
+    document.body.classList.toggle('exam-fullscreen-active', isFs);
+    if (requireFullscreen && fsOverlay) {
+        fsOverlay.classList.toggle('d-none', isFs || examSubmitting || examPaused);
+    }
+}
+
+async function requestExamFullscreen() {
+    try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+            postMonitoringEvent('fullscreen_entered', 'Entered mandatory fullscreen mode');
+        }
+        return Boolean(document.fullscreenElement);
+    } catch (err) {
+        if (typeof showSmartToast === 'function') {
+            showSmartToast('Please allow fullscreen mode to continue the examination.', 'bi-exclamation-triangle-fill text-warning');
+        }
+        return false;
+    }
+}
+
+if (enterFsBtn) {
+    enterFsBtn.addEventListener('click', requestExamFullscreen);
+}
+if (fsToggleBtn) {
+    fsToggleBtn.addEventListener('click', requestExamFullscreen);
+}
+
+if (requireFullscreen) {
+    syncFullscreenUI();
+}
+
+function updateViolationCount(count) {
+    ['tabCountDisplay', 'fsOverlayTabCount', 'tabBannerCount', 'pauseOverlayViolationCount'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = count;
+    });
+    const badge = document.getElementById('tabSwitchCounterBadge');
+    badge.classList.remove('badge-soft-amber');
+    badge.classList.add('badge-soft-rose');
+}
+
+function syncPauseUI() {
+    pauseOverlay.classList.toggle('d-none', !examPaused || examSubmitting);
+    if (examPaused && requireFullscreen && !document.fullscreenElement) {
+        pauseMessage.textContent = 'Fullscreen is required. Select resume to restore fullscreen; your timer remains paused until you continue.';
+    } else {
+        pauseMessage.textContent = 'Your exam is paused. Confirm to resume your timer and continue answering.';
+    }
+    syncFullscreenUI();
+}
+
+async function reportIntegrityViolation(eventType, reason) {
+    if (examSubmitting) return;
+    examPaused = true;
+    syncPauseUI();
+    const banner = document.getElementById('tabSwitchWarningBanner');
+    banner.classList.remove('d-none');
+    if (reportedViolationTypes.has(eventType)) return;
+    reportedViolationTypes.add(eventType);
+    pendingViolationEvents.set(eventType, reason);
+    resumeStatus.textContent = 'Recording this interruption...';
+
+    const data = await postMonitoringEvent(eventType, reason);
+    if (!data) {
+        resumeStatus.textContent = 'Could not confirm the interruption with the server. Check your connection and try Resume again.';
+        return;
+    }
+    if (data.auto_submitted) {
+        examSubmitting = true;
+        window.location.href = data.redirect_url;
+        return;
+    }
+    updateViolationCount(data.violation_count);
+    if (data.terminated) {
+        examSubmitting = true;
+        window.location.href = data.redirect_url;
+        return;
+    }
+    pendingViolationEvents.delete(eventType);
+    resumeStatus.textContent = '';
+}
+
+document.addEventListener('fullscreenchange', () => {
+    const isFs = Boolean(document.fullscreenElement);
+    syncFullscreenUI();
+    if (requireFullscreen && !isFs && !examSubmitting) {
+        reportIntegrityViolation('fullscreen_exited', 'Exited fullscreen during exam');
+    }
+});
+
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && !examSubmitting) {
+        reportIntegrityViolation('tab_hidden', 'Browser tab hidden or switched');
+    }
+});
+
+window.addEventListener('blur', () => {
+    if (!examSubmitting) {
+        reportIntegrityViolation('tab_hidden', 'Exam window lost focus or switched application');
+    }
+});
+
+if (requireFullscreen) {
+    requestExamFullscreen();
+}
+
+resumeExamBtn.addEventListener('click', async () => {
+    if (!examPaused || document.hidden || examSubmitting) return;
+    resumeExamBtn.disabled = true;
+    resumeStatus.textContent = '';
+    for (const [eventType, reason] of pendingViolationEvents) {
+        const eventData = await postMonitoringEvent(eventType, reason);
+        if (!eventData) {
+            resumeStatus.textContent = 'Could not confirm the interruption with the server. Check your connection and try again.';
+            resumeExamBtn.disabled = false;
+            return;
+        }
+        updateViolationCount(eventData.violation_count);
+        pendingViolationEvents.delete(eventType);
+        if (eventData.terminated) {
+            examSubmitting = true;
+            window.location.href = eventData.redirect_url;
+            return;
+        }
+    }
+
+    if (requireFullscreen && !document.fullscreenElement) {
+        const enteredFullscreen = await requestExamFullscreen();
+        if (!enteredFullscreen) {
+            resumeStatus.textContent = 'Enter fullscreen to resume the examination.';
+            resumeExamBtn.disabled = false;
+            return;
+        }
+    }
+
+    try {
+        const response = await fetch(resumeExamUrl, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            if (data.auto_submitted && data.redirect_url) {
+                examSubmitting = true;
+                window.location.href = data.redirect_url;
+                return;
+            }
+            resumeStatus.textContent = data.error || 'Unable to resume the examination.';
+            resumeExamBtn.disabled = false;
+            return;
+        }
+        remainingSeconds = data.remaining_seconds;
+        examPaused = false;
+        reportedViolationTypes.clear();
+        document.getElementById('tabSwitchWarningBanner').classList.add('d-none');
+        resumeStatus.textContent = '';
+        renderTimer();
+        syncPauseUI();
+    } catch (err) {
+        resumeStatus.textContent = 'Could not contact the server. Check your connection and try again.';
+        resumeExamBtn.disabled = false;
+    }
+});
+
+if (examPaused) {
+    syncPauseUI();
+    resumeStatus.textContent = 'Resume this attempt to continue.';
+}
+syncFullscreenUI();
+
+// 6. Live Camera Preview & Disconnection Detection
+let liveStream = null;
+let camHealthy = false;
+const videoEl = document.getElementById('examLiveVideo');
+const camBadge = document.getElementById('liveCamStatusBadge');
+const camWarning = document.getElementById('cameraWarningBanner');
+const questionsContainer = document.getElementById('questionsContainer');
+const reconnectBtn = document.getElementById('reconnectCameraBtn');
+
+function setCameraBlocked(blocked, reason) {
+    if (!requireCamera) return;
+    if (blocked) {
+        camWarning.classList.remove('d-none');
+        questionsContainer.classList.add('opacity-50');
+        questionsContainer.style.pointerEvents = 'none';
+        camBadge.className = 'badge badge-soft-rose';
+        camBadge.textContent = reason || 'Disconnected';
+    } else {
+        camWarning.classList.add('d-none');
+        questionsContainer.classList.remove('opacity-50');
+        questionsContainer.style.pointerEvents = 'auto';
+        camBadge.className = 'badge badge-soft-teal';
+        camBadge.textContent = 'Camera Active';
+    }
+}
+
+async function startLiveCamera(isReconnect = false) {
+    if (!requireCamera || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (requireCamera) {
+            setCameraBlocked(true, 'Unavailable');
+            postMonitoringEvent('permission_denied', 'getUserMedia unavailable in browser');
+        }
+        return;
+    }
+    try {
+        if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+        liveStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        videoEl.srcObject = liveStream;
+        const track = liveStream.getVideoTracks()[0];
+        camHealthy = true;
+        setCameraBlocked(false);
+        if (isReconnect) {
+            postMonitoringEvent('camera_restored', 'Student reconnected webcam');
+        }
+        if (track) {
+            track.addEventListener('ended', () => {
+                if (!examSubmitting && camHealthy) {
+                    camHealthy = false;
+                    setCameraBlocked(true, 'Disconnected');
+                    postMonitoringEvent('camera_disconnected', 'Video track ended unexpectedly');
+                }
+            });
+        }
+    } catch (err) {
+        camHealthy = false;
+        setCameraBlocked(true, 'Permission Denied');
+        postMonitoringEvent('permission_denied', err.message || 'Camera access revoked');
+    }
+}
+
+if (requireCamera) {
+    startLiveCamera(false);
+    if (reconnectBtn) {
+        reconnectBtn.addEventListener('click', () => startLiveCamera(true));
+    }
+    setInterval(() => {
+        if (examSubmitting || !liveStream) return;
+        const tracks = liveStream.getVideoTracks();
+        const active = tracks.length > 0 && tracks[0].readyState === 'live' && tracks[0].enabled;
+        if (!active && camHealthy) {
+            camHealthy = false;
+            setCameraBlocked(true, 'Disconnected');
+            postMonitoringEvent('camera_disconnected', 'Periodic check detected inactive video track');
+        }
+    }, 3000);
+}
+
+window.addEventListener('beforeunload', () => {
+    if (liveStream) liveStream.getTracks().forEach(t => t.stop());
+});
+</script>
+{% endblock %}

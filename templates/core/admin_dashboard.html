@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — EduPulse AI{% endblock %}
+{% block page_title %}Administrator Dashboard{% endblock %}
+{% block page_subtitle %}Platform governance, teacher approvals, catalog oversight, and live analytics{% endblock %}
+
+{% block content %}
+<div class="dashboard-welcome mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+        <div class="small fw-semibold text-muted text-uppercase mb-2">Platform Administration</div>
+        <h2 class="h4 fw-bold mb-1">Welcome, {{ user.display_name }}</h2>
+        <p class="mb-0 small text-muted">Oversee users, courses, and platform activity from one place.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'accounts:admin_users' %}" class="btn btn-primary-smart btn-sm">Manage Users</a>
+        <a href="{% url 'courses:admin_catalog' %}" class="btn btn-ghost btn-sm">Manage Courses</a>
+    </div>
+</div>
+
+<!-- KPI Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-teal"><i class="bi bi-mortarboard"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_students }}</div>
+                <div class="stat-label">Total Students</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-violet"><i class="bi bi-person-workspace"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_teachers }}</div>
+                <div class="stat-label">Total Teachers</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-navy"><i class="bi bi-collection"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_courses }}</div>
+                <div class="stat-label">Total Courses</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-amber"><i class="bi bi-journal-check"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_enrollments }}</div>
+                <div class="stat-label">Total Enrollments</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-teal"><i class="bi bi-activity"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.active_users }}</div>
+                <div class="stat-label">Active Users</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Pending Teacher Approvals Banner -->
+{% if metrics.pending_teachers_count %}
+<div class="smart-card p-4 mb-4 border-warning">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h6 class="fw-bold mb-0"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Teacher Approval Queue ({{ metrics.pending_teachers_count }})</h6>
+            <div class="small text-muted">Review newly registered instructors before granting teaching permissions.</div>
+        </div>
+        <a href="{% url 'accounts:admin_users' %}?status=pending_teachers" class="btn btn-sm btn-primary-smart">Open User Management</a>
+    </div>
+    <div class="row g-2">
+        {% for t in metrics.pending_teachers %}
+        <div class="col-md-6">
+            <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="fw-semibold">{{ t.display_name }}</div>
+                    <div class="small text-muted">{{ t.teacher_profile.department|default:"Faculty" }} &bull; {{ t.email }}</div>
+                </div>
+                <form method="post" action="{% url 'accounts:admin_teacher_action' t.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="next" value="{% url 'core:admin_dashboard' %}">
+                    <button class="btn btn-sm btn-teal">Approve</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Charts & Quick Governance -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-1">Courses by Subject Category</h6>
+            <div class="small text-muted mb-3">Distribution of catalog offerings across disciplines</div>
+            <div style="height: 260px;">
+                <canvas id="adminCategoryChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-1">Platform User Breakdown</h6>
+            <div class="small text-muted mb-3">Avg Quiz Score: <strong>{{ metrics.avg_platform_score }}%</strong> &bull; Total Quiz Attempts: <strong>{{ metrics.total_quiz_attempts }}</strong></div>
+            <div style="height: 220px;">
+                <canvas id="adminRoleChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Platform Activity & Content Moderation -->
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Recent Platform Activity</h6>
+                <a href="{% url 'core:admin_activity' %}" class="small fw-semibold">View Full Log</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for log in recent_activities %}
+                <div class="p-2 px-3 rounded-3 bg-light d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <span class="fw-semibold small">{{ log.actor.display_name|default:"System" }}</span>
+                        <span class="small text-muted">{{ log.action }}</span>
+                        {% if log.target %}<span class="badge badge-soft-navy ms-1">{{ log.target }}</span>{% endif %}
+                    </div>
+                    <span class="small text-muted flex-shrink-0">{{ log.created_at|timesince }} ago</span>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No platform events logged yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Content Reports ({{ open_reports_count }} Open)</h6>
+                <a href="{% url 'notifications:admin_reports' %}" class="small fw-semibold">Manage Reports</a>
+            </div>
+            <div class="d-flex flex-column gap-2 mb-3">
+                {% for rep in open_reports %}
+                <div class="p-3 rounded-3 border">
+                    <div class="fw-semibold small">{{ rep.subject }}</div>
+                    <div class="small text-muted">Reported by {{ rep.reporter.display_name }}</div>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No open content reports.</div>
+                {% endfor %}
+            </div>
+            <div class="d-grid gap-2">
+                <a href="{% url 'accounts:admin_users' %}" class="btn btn-ghost btn-sm text-start"><i class="bi bi-people me-2"></i>Manage Students &amp; Teachers</a>
+                <a href="{% url 'courses:admin_catalog' %}" class="btn btn-ghost btn-sm text-start"><i class="bi bi-layers me-2"></i>Manage Courses &amp; Categories</a>
+                <a href="{% url 'notifications:announcements' %}" class="btn btn-ghost btn-sm text-start"><i class="bi bi-megaphone me-2"></i>Broadcast Platform Announcement</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_json|safe }};
+new Chart(document.getElementById('adminCategoryChart'), {
+    type: 'bar',
+    data: {
+        labels: chartData.category_labels.length ? chartData.category_labels : ['General'],
+        datasets: [{
+            label: 'Courses',
+            data: chartData.category_counts.length ? chartData.category_counts : [0],
+            backgroundColor: '#14b8a6',
+            borderRadius: 8,
+            maxBarThickness: 42,
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+});
+
+new Chart(document.getElementById('adminRoleChart'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Students', 'Teachers', 'Admins'],
+        datasets: [{
+            data: chartData.role_counts,
+            backgroundColor: ['#14b8a6', '#6366f1', '#0f172a'],
+            borderWidth: 0,
+        }]
+    },
+    options: { responsive: true, maintainAspectRatio: false }
+});
+</script>
+{% endblock %}

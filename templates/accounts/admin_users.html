@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}User Management & Teacher Approvals — EduPulse AI{% endblock %}
+{% block page_title %}Users &amp; Teacher Approvals{% endblock %}
+{% block page_subtitle %}Manage student, faculty, and administrator accounts{% endblock %}
+
+{% block content %}
+{% if pending_teachers %}
+<div class="smart-card p-4 mb-4 border-warning">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-person-check text-warning me-2"></i>Pending Teacher Approvals ({{ pending_teachers.count }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>Teacher</th>
+                    <th>Department</th>
+                    <th>Qualification</th>
+                    <th>Registered</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in pending_teachers %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ t.display_name }}</div>
+                        <div class="small text-muted">{{ t.email }}</div>
+                    </td>
+                    <td>{{ t.teacher_profile.department|default:"—" }}</td>
+                    <td>{{ t.teacher_profile.qualification|default:"—" }}</td>
+                    <td class="small text-muted">{{ t.date_joined|date:"M d, Y" }}</td>
+                    <td class="text-end">
+                        <form method="post" action="{% url 'accounts:admin_teacher_action' t.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <button class="btn btn-sm btn-teal">Approve</button>
+                        </form>
+                        <form method="post" action="{% url 'accounts:admin_teacher_action' t.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="deactivate">
+                            <button class="btn btn-sm btn-outline-danger">Decline</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="smart-card p-4">
+    <form method="get" class="row g-2 mb-4">
+        <div class="col-md-5">
+            <input type="search" name="q" value="{{ search_query }}" placeholder="Search by name, username, email..." class="form-control smart-input">
+        </div>
+        <div class="col-md-3">
+            <select name="role" class="form-select smart-input">
+                <option value="all" {% if role_filter == 'all' %}selected{% endif %}>All Roles</option>
+                <option value="student" {% if role_filter == 'student' %}selected{% endif %}>Students</option>
+                <option value="teacher" {% if role_filter == 'teacher' %}selected{% endif %}>Teachers</option>
+                <option value="admin" {% if role_filter == 'admin' %}selected{% endif %}>Administrators</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="status" class="form-select smart-input">
+                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Status</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                <option value="pending_teachers" {% if status_filter == 'pending_teachers' %}selected{% endif %}>Pending Teachers</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary-smart w-100">Filter</button>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th>Approval / Status</th>
+                    <th>Joined</th>
+                    <th class="text-end">Manage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users_list %}
+                <tr>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="avatar-circle" style="width: 34px; height: 34px; font-size: 0.78rem;">{{ u.initials }}</div>
+                            <div>
+                                <div class="fw-semibold">{{ u.display_name }}</div>
+                                <div class="small text-muted">@{{ u.username }} &bull; {{ u.email }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="badge badge-soft-navy">{{ u.get_role_display }}</span></td>
+                    <td>
+                        {% if u.is_active %}
+                            <span class="badge badge-soft-teal">Active</span>
+                        {% else %}
+                            <span class="badge badge-soft-rose">Inactive</span>
+                        {% endif %}
+                        {% if u.is_teacher and u.teacher_profile %}
+                            <span class="badge {% if u.teacher_profile.approval_status == 'approved' %}badge-soft-violet{% elif u.teacher_profile.approval_status == 'pending' %}badge-soft-amber{% else %}badge-soft-rose{% endif %}">
+                                {{ u.teacher_profile.get_approval_status_display }}
+                            </span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ u.date_joined|date:"M d, Y" }}</td>
+                    <td class="text-end">
+                        {% if u.is_teacher and u.teacher_profile and u.teacher_profile.approval_status != 'approved' %}
+                        <form method="post" action="{% url 'accounts:admin_teacher_action' u.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <button class="btn btn-sm btn-teal">Approve</button>
+                        </form>
+                        {% endif %}
+                        {% if u != request.user %}
+                        <form method="post" action="{% url 'accounts:admin_toggle_user' u.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                {% if u.is_active %}Deactivate{% else %}Activate{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No users match your filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

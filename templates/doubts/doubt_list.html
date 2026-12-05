@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Doubt Sessions — EduPulse AI{% endblock %}
+{% block page_title %}Academic Doubt Sessions{% endblock %}
+{% block page_subtitle %}Dedicated Q&amp;A threads with your course instructors, separate from general messages{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex gap-2">
+        <a href="{% url 'doubts:live_session_list' %}" class="btn btn-ghost btn-sm">
+            <i class="bi bi-broadcast me-1 text-primary"></i> Live Doubt Sessions
+        </a>
+    </div>
+    {% if user.is_student %}
+    <a href="{% url 'doubts:doubt_create' %}" class="btn btn-primary-smart btn-sm">
+        <i class="bi bi-plus-lg me-1"></i> Ask a New Doubt
+    </a>
+    {% endif %}
+</div>
+
+<div class="smart-card p-3 px-4 mb-4">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label small fw-semibold">Search Doubts</label>
+            <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm smart-input" placeholder="Search topic, title, or question...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Course</label>
+            <select name="course" class="form-select form-select-sm smart-input">
+                <option value="">All Courses</option>
+                {% for c in courses %}
+                    <option value="{{ c.id }}" {% if course_filter == c.id|stringformat:"s" %}selected{% endif %}>{{ c.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-semibold">Status</label>
+            <select name="status" class="form-select form-select-sm smart-input">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary-smart btn-sm w-100">Filter</button>
+            {% if search_query or course_filter or status_filter %}
+                <a href="{% url 'doubts:doubt_list' %}" class="btn btn-ghost btn-sm"><i class="bi bi-x-lg"></i></a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="d-flex flex-column gap-3">
+    {% for d in doubts %}
+    <a href="{% url 'doubts:doubt_detail' d.id %}" class="smart-card smart-card-hover p-4 text-decoration-none text-dark d-block">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge badge-soft-navy">{{ d.course.title }}</span>
+                <span class="badge badge-soft-ocean">{{ d.topic }}</span>
+            </div>
+            <span class="badge {% if d.status == 'resolved' %}badge-soft-teal{% elif d.status == 'answered' %}badge-soft-ocean{% elif d.status == 'in_progress' %}badge-soft-amber{% else %}badge-soft-rose{% endif %}">
+                {{ d.get_status_display }}
+            </span>
+        </div>
+        <h6 class="fw-bold mb-1 mt-2">{{ d.title }}</h6>
+        <p class="small text-muted mb-2">{{ d.description|truncatewords:26 }}</p>
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+            <span>
+                {% if user.is_teacher %}Student: <strong>{{ d.student.display_name }}</strong> &bull; {% endif %}
+                {{ d.replies.count }} repl{{ d.replies.count|pluralize:"y,ies" }}
+            </span>
+            <span>Updated {{ d.updated_at|timesince }} ago</span>
+        </div>
+    </a>
+    {% empty %}
+    <div class="smart-card p-5 text-center text-muted">
+        <i class="bi bi-question-square fs-2 d-block mb-2"></i>
+        No doubts found matching your filter.
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

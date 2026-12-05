@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Notifications & Announcements — EduPulse AI{% endblock %}
+{% block page_title %}Notifications &amp; Announcements{% endblock %}
+{% block page_subtitle %}Stay updated with course deadlines, grades, attendance alerts, and broadcasts{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="btn-group btn-group-sm">
+                    <a href="{% url 'notifications:list' %}" class="btn {% if filter_mode == 'all' %}btn-primary-smart{% else %}btn-ghost{% endif %}">All</a>
+                    <a href="{% url 'notifications:list' %}?filter=unread" class="btn {% if filter_mode == 'unread' %}btn-primary-smart{% else %}btn-ghost{% endif %}">Unread</a>
+                </div>
+                <form method="post" action="{% url 'notifications:mark_all_read' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-ghost"><i class="bi bi-check2-all me-1"></i> Mark All Read</button>
+                </form>
+            </div>
+
+            <div class="d-flex flex-column gap-2">
+                {% for n in notifications_list %}
+                <div class="p-3 rounded-3 border {% if not n.is_read %}border-primary bg-light{% endif %} d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge badge-soft-violet">{{ n.get_notification_type_display }}</span>
+                            <span class="small text-muted">{{ n.created_at|timesince }} ago</span>
+                            {% if not n.is_read %}<span class="badge bg-danger rounded-pill">New</span>{% endif %}
+                        </div>
+                        <div class="fw-bold small">{{ n.title }}</div>
+                        <div class="small text-muted">{{ n.message }}</div>
+                    </div>
+                    <form method="post" action="{% url 'notifications:mark_read' n.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-ghost">{% if n.link %}Open{% else %}Read{% endif %}</button>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted py-4">No notifications to display.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-megaphone text-primary me-2"></i>Course &amp; Platform Announcements</h6>
+            <div class="d-flex flex-column gap-3">
+                {% for ann in announcements %}
+                <div class="p-3 rounded-3 border bg-light bg-opacity-50">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="badge {% if ann.priority == 'urgent' %}badge-soft-rose{% elif ann.priority == 'important' %}badge-soft-amber{% else %}badge-soft-teal{% endif %}">
+                            {{ ann.get_priority_display }}
+                        </span>
+                        <span class="small text-muted">{{ ann.created_at|date:"M d, Y" }}</span>
+                    </div>
+                    <div class="fw-bold">{{ ann.title }}</div>
+                    <div class="small text-secondary my-1">{{ ann.content }}</div>
+                    <div class="small text-muted">
+                        By {{ ann.author.display_name }} {% if ann.course %}&bull; {{ ann.course.title }}{% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No active announcements.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

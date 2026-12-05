@@ -1,0 +1,131 @@
+{% extends "base_auth.html" %}
+{% block title %}Create Account — EduPulse AI{% endblock %}
+
+{% block content %}
+<main class="auth-layout auth-layout-register" aria-label="Create an account">
+    <aside class="auth-info-panel">
+        <div>
+            <p class="auth-eyebrow auth-eyebrow-inverse mb-3">Get started</p>
+            <h1 class="auth-info-title">Make room for what you can learn.</h1>
+            <p class="auth-info-copy">Create your account and build a learning experience around your goals.</p>
+        </div>
+        <div class="auth-benefits">
+            <div class="auth-benefit">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Learn through courses and guided practice</span>
+            </div>
+            <div class="auth-benefit">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Get support from your AI study assistant</span>
+            </div>
+            <div class="auth-benefit">
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Track progress in one place</span>
+            </div>
+        </div>
+        <p class="auth-aside-footer mb-0">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+    </aside>
+
+    <section class="auth-form-panel auth-register-form-panel">
+        <div class="auth-form-inner">
+            <div class="auth-brand mb-4">
+                <span class="auth-brand-mark"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
+                <span>EduPulse AI</span>
+            </div>
+            <div class="mb-4">
+                <p class="auth-eyebrow mb-2">Create your account</p>
+                <h2 class="auth-title mb-2">Start learning today</h2>
+                <p class="auth-description mb-0">Register as a student for immediate access or as a teacher for review.</p>
+            </div>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger rounded-3 small">{{ form.non_field_errors|striptags }}</div>
+                {% endif %}
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label fw-semibold small" for="{{ form.role.id_for_label }}">{{ form.role.label }}</label>
+                        {{ form.role }}
+                        {% if form.role.errors %}<div class="text-danger small mt-1">{{ form.role.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+                        {{ form.first_name }}
+                        {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+                        {{ form.last_name }}
+                        {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+                        {{ form.username }}
+                        {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|striptags }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-md-6 student-extra">
+                        <label class="form-label fw-semibold small" for="{{ form.program.id_for_label }}">{{ form.program.label }}</label>
+                        {{ form.program }}
+                        {% if form.program.errors %}<div class="text-danger small mt-1">{{ form.program.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6 student-extra">
+                        <label class="form-label fw-semibold small" for="{{ form.interests.id_for_label }}">{{ form.interests.label }}</label>
+                        {{ form.interests }}
+                        {% if form.interests.errors %}<div class="text-danger small mt-1">{{ form.interests.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6 teacher-extra d-none">
+                        <label class="form-label fw-semibold small" for="{{ form.department.id_for_label }}">{{ form.department.label }}</label>
+                        {{ form.department }}
+                        {% if form.department.errors %}<div class="text-danger small mt-1">{{ form.department.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6 teacher-extra d-none">
+                        <label class="form-label fw-semibold small" for="{{ form.qualification.id_for_label }}">{{ form.qualification.label }}</label>
+                        {{ form.qualification }}
+                        {% if form.qualification.errors %}<div class="text-danger small mt-1">{{ form.qualification.errors|striptags }}</div>{% endif %}
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.password1.id_for_label }}">Password</label>
+                        {{ form.password1 }}
+                        {% if form.password1.errors %}<div class="text-danger small mt-1">{{ form.password1.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold small" for="{{ form.password2.id_for_label }}">Confirm password</label>
+                        {{ form.password2 }}
+                        {% if form.password2.errors %}<div class="text-danger small mt-1">{{ form.password2.errors|striptags }}</div>{% endif %}
+                    </div>
+                </div>
+
+                <button type="submit" class="btn auth-submit w-100 py-2 mt-4">Create account <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+            </form>
+
+            <p class="auth-switch text-center mt-4 mb-0">
+                Already registered? <a href="{% url 'accounts:login' %}" class="auth-text-link fw-bold">Sign in</a>
+            </p>
+        </div>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const roleSelect = document.getElementById('id_role');
+function toggleRoleExtras() {
+    const isTeacher = roleSelect && roleSelect.value === 'teacher';
+    document.querySelectorAll('.student-extra').forEach(el => el.classList.toggle('d-none', isTeacher));
+    document.querySelectorAll('.teacher-extra').forEach(el => el.classList.toggle('d-none', !isTeacher));
+}
+if (roleSelect) {
+    roleSelect.addEventListener('change', toggleRoleExtras);
+    toggleRoleExtras();
+}
+</script>
+{% endblock %}

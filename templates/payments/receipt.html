@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ tx.receipt_number }} — EduPulse AI{% endblock %}
+{% block page_title %}Payment Receipt{% endblock %}
+{% block page_subtitle %}Transaction Reference: {{ tx.receipt_number }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 p-md-5">
+            <div class="d-flex justify-content-between align-items-start pb-3 border-bottom mb-4">
+                <div>
+                    <div class="fw-bold fs-5">EduPulse AI — Official Fee Receipt</div>
+                    <div class="small text-muted">Receipt No: <strong>{{ tx.receipt_number }}</strong></div>
+                </div>
+                <span class="badge {% if tx.status == 'paid' %}badge-soft-teal{% elif tx.status == 'pending' %}badge-soft-amber{% else %}badge-soft-rose{% endif %} px-3 py-2">
+                    {{ tx.get_status_display }}
+                </span>
+            </div>
+
+            <div class="row g-3 small mb-4">
+                <div class="col-sm-6">
+                    <div class="text-muted">Student</div>
+                    <div class="fw-bold">{{ tx.student.display_name }}</div>
+                    <div class="text-muted">{{ tx.student.email }}</div>
+                </div>
+                <div class="col-sm-6 text-sm-end">
+                    <div class="text-muted">Date Issued</div>
+                    <div class="fw-bold">{{ tx.created_at|date:"M d, Y H:i" }}</div>
+                    {% if tx.paid_at %}<div class="text-success">Paid on {{ tx.paid_at|date:"M d, Y H:i" }}</div>{% endif %}
+                </div>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-semibold">{{ tx.course.title }}</span>
+                    <span class="fw-bold fs-5">{{ tx.currency }} {{ tx.amount }}</span>
+                </div>
+                <div class="small text-muted">Method: {{ tx.get_payment_method_display }}{% if tx.gateway_reference %} &bull; Ref: {{ tx.gateway_reference }}{% endif %}</div>
+                {% if tx.notes %}<div class="small text-secondary mt-2">{{ tx.notes }}</div>{% endif %}
+            </div>
+
+            <div class="d-flex justify-content-between">
+                <a href="{% url 'payments:home' %}" class="btn btn-ghost btn-sm">Back to Payments</a>
+                <button type="button" onclick="window.print()" class="btn btn-primary-smart btn-sm">
+                    <i class="bi bi-printer me-1"></i> Print Receipt
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

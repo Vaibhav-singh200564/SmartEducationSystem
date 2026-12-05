@@ -1,0 +1,176 @@
+{% extends "base_public.html" %}
+{% load static %}
+{% block title %}EduPulse AI — Smart Education &amp; Learning Management System{% endblock %}
+
+{% block content %}
+<!-- 1. Clean Educational Hero Section -->
+<section class="edu-hero py-5">
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="badge badge-soft-ocean rounded-pill px-3 py-2 mb-3">
+                    <i class="bi bi-mortarboard me-1"></i> Smart Education Learning Platform
+                </span>
+                <h1 class="font-display fw-bold mb-3" style="font-size: clamp(2rem, 3.3vw, 2.8rem); line-height: 1.15; color: var(--navy-900);">
+                    Structured Courses, Proctored Exams &amp; Real-Time Academic Progress
+                </h1>
+                <p class="text-secondary mb-4" style="font-size: 1.02rem; max-width: 520px;">
+                    A unified Learning Management System connecting students, teachers, and administrators—with modular lessons, online camera-monitored exams, private assignment workflows, live doubt sessions, and real-time analytics.
+                </p>
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'core:dashboard' %}" class="btn btn-ocean px-4 py-2.5">
+                            Open My Dashboard <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    {% else %}
+                        <a href="{% url 'accounts:register' %}" class="btn btn-ocean px-4 py-2.5">
+                            Create Student Account <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'courses:list' %}" class="btn btn-ghost px-4 py-2.5">
+                        Browse Courses
+                    </a>
+                </div>
+
+                <!-- Real Database Platform Counts -->
+                <div class="row g-3 pt-2 border-top">
+                    <div class="col-4">
+                        <div class="fw-bold fs-4 text-dark">{{ stats.courses }}</div>
+                        <div class="small text-muted">Published Courses</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold fs-4 text-dark">{{ stats.lessons }}</div>
+                        <div class="small text-muted">Course Lessons</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="fw-bold fs-4 text-dark">{{ stats.students }}</div>
+                        <div class="small text-muted">Registered Students</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6 text-center">
+                <div class="hero-arch-frame hero-asset-frame mx-auto" style="max-width: 340px; height: 380px;">
+                    <img class="hero-illustration" src="{% static 'At the office-amico.svg' %}" alt="People collaborating in an office" loading="eager">
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 2. Core Academic Capabilities -->
+<section id="platform-modules" class="py-5 bg-white border-bottom">
+    <div class="container">
+        <div class="text-center mb-5">
+            <h2 class="font-display fw-bold mb-2" style="color: var(--navy-900);">Complete Academic Workflow in One Place</h2>
+            <p class="text-muted small mb-0">Built for daily coursework, transparent examinations, and direct teacher-student mentorship.</p>
+        </div>
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="smart-card p-4 h-100">
+                    <div class="stat-icon icon-ocean mb-3"><i class="bi bi-collection-play"></i></div>
+                    <h6 class="fw-bold">Modular Courses</h6>
+                    <p class="small text-muted mb-0">Structured chapters, video lessons, protected study downloads, bookmarks, and lesson resume tracking.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="smart-card p-4 h-100">
+                    <div class="stat-icon icon-navy mb-3"><i class="bi bi-camera-video"></i></div>
+                    <h6 class="fw-bold">Monitored Examinations</h6>
+                    <p class="small text-muted mb-0">Pre-exam webcam verification, server-enforced timers, fullscreen mode, auto-save, and server-side grading.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="smart-card p-4 h-100">
+                    <div class="stat-icon icon-teal mb-3"><i class="bi bi-file-earmark-check"></i></div>
+                    <h6 class="fw-bold">Private Assignments</h6>
+                    <p class="small text-muted mb-0">Protected file submissions, deadline validation, version history, teacher grading, and correction returns.</p>
+                </div>
+            </div>
+            <div class="col-md-6 col-lg-3">
+                <div class="smart-card p-4 h-100">
+                    <div class="stat-icon icon-amber mb-3"><i class="bi bi-broadcast"></i></div>
+                    <h6 class="fw-bold">Doubts &amp; Live Sessions</h6>
+                    <p class="small text-muted mb-0">Dedicated academic doubt threads separate from direct messages, plus scheduled live doubt-clearing sessions.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 3. Course Catalog with Interactive Category Filtering -->
+<section id="course-catalog" class="py-5">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h2 class="font-display fw-bold mb-2" style="color: var(--navy-900);">Explore Available Courses</h2>
+            <p class="text-muted small mb-0">Filter by subject category or open any course to view the syllabus and modules.</p>
+        </div>
+
+        <div class="category-tabs-bar mb-4">
+            <button type="button" class="category-tab-btn active" data-filter-cat="all">All Courses</button>
+            {% for cat in categories %}
+                <button type="button" class="category-tab-btn" data-filter-cat="{{ cat.slug }}">{{ cat.name }}</button>
+            {% endfor %}
+        </div>
+
+        <div class="row g-4">
+            {% for course in featured_courses %}
+            <div class="col-sm-6 col-lg-3 catalog-filter-item"
+                 data-category="{{ course.category.slug|default:'general' }}"
+                 data-featured="{% if course.is_featured %}1{% else %}0{% endif %}">
+                {% include "partials/course_card.html" with course=course enrolled_ids=enrolled_ids bookmarked_ids=bookmarked_ids %}
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="smart-card p-5 text-center text-muted">
+                    No published courses available yet.
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <div id="catalogFilterEmpty" class="smart-card p-4 text-center text-muted mt-3 d-none">
+            No courses found in this category yet.
+        </div>
+
+        <div class="text-center mt-4 d-flex justify-content-center gap-2 flex-wrap">
+            <button type="button" id="catalogLoadMoreBtn" class="btn btn-ocean px-4 py-2 d-none">Show More</button>
+            <a href="{% url 'courses:list' %}" class="btn btn-ghost px-4 py-2">
+                View Full Course Catalog <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+<!-- 4. Role Workspaces -->
+<section id="roles" class="py-5 bg-white border-top">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="smart-card p-4 h-100">
+                    <span class="badge badge-soft-ocean mb-2">Students</span>
+                    <h5 class="fw-bold">Focused Learning &amp; Assessments</h5>
+                    <p class="small text-muted mb-3">Access lessons, track attendance calendars, take proctored exams, submit assignments, and ask doubts.</p>
+                    <a href="{% url 'accounts:register' %}" class="small fw-semibold">Register as Student <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="smart-card p-4 h-100">
+                    <span class="badge badge-soft-teal mb-2">Teachers</span>
+                    <h5 class="fw-bold">Course &amp; Exam Management</h5>
+                    <p class="small text-muted mb-3">Build course modules, monitor exam attempts, grade assignments, manage attendance, and host live doubt sessions.</p>
+                    <a href="{% url 'accounts:register' %}" class="small fw-semibold">Apply as Teacher <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="smart-card p-4 h-100">
+                    <span class="badge badge-soft-navy mb-2">Administrators</span>
+                    <h5 class="fw-bold">Governance &amp; Oversight</h5>
+                    <p class="small text-muted mb-3">Approve instructors, manage users and categories, track fee receipts, and audit platform activity.</p>
+                    <a href="{% url 'accounts:login' %}" class="small fw-semibold">Sign In <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

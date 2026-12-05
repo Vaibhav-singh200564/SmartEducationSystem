@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Content Reports — EduPulse AI{% endblock %}
+{% block page_title %}Reported Content Moderation{% endblock %}
+{% block page_subtitle %}Review and resolve student or faculty content reports{% endblock %}
+
+{% block content %}
+<div class="smart-card p-4">
+    <div class="d-flex flex-column gap-3">
+        {% for r in reports %}
+        <div class="p-4 rounded-3 border">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                <div>
+                    <span class="badge {% if r.status == 'open' %}badge-soft-rose{% elif r.status == 'reviewed' %}badge-soft-teal{% else %}badge-soft-navy{% endif %} me-2">
+                        {{ r.get_status_display }}
+                    </span>
+                    <span class="fw-bold">{{ r.subject }}</span>
+                </div>
+                <span class="small text-muted">{{ r.created_at|date:"M d, Y H:i" }}</span>
+            </div>
+            <p class="small text-secondary mb-2">{{ r.reason }}</p>
+            <div class="small text-muted mb-3">
+                Reported by <strong>{{ r.reporter.display_name }}</strong>
+                {% if r.course %} &bull; Course: <a href="{% url 'courses:detail' r.course.slug %}">{{ r.course.title }}</a>{% endif %}
+            </div>
+
+            <form method="post" class="row g-2 align-items-center">
+                {% csrf_token %}
+                <input type="hidden" name="report_id" value="{{ r.id }}">
+                <div class="col-md-7">
+                    <input type="text" name="admin_notes" value="{{ r.admin_notes }}" placeholder="Resolution notes..." class="form-control form-control-sm smart-input">
+                </div>
+                <div class="col-md-5 d-flex gap-2">
+                    <button type="submit" name="action" value="reviewed" class="btn btn-sm btn-teal">Mark Resolved</button>
+                    <button type="submit" name="action" value="dismissed" class="btn btn-sm btn-ghost">Dismiss</button>
+                </div>
+            </form>
+        </div>
+        {% empty %}
+        <div class="text-center text-muted py-5">No content reports submitted.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Courses & Categories — EduPulse AI{% endblock %}
+{% block page_title %}Courses &amp; Categories Management{% endblock %}
+{% block page_subtitle %}Organize platform categories and oversee published courses{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Create Subject Category</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_category">
+                {% for field in category_form %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary-smart w-100">Create Category</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="smart-card p-4 h-100">
+            <h6 class="fw-bold mb-3">Categories ({{ categories.count }})</h6>
+            <div class="table-responsive">
+                <table class="table table-smart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Courses</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat in categories %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ cat.name }}</div>
+                                <div class="small text-muted">{{ cat.description|truncatewords:12 }}</div>
+                            </td>
+                            <td><span class="badge badge-soft-teal">{{ cat.course_count }}</span></td>
+                            <td class="text-end">
+                                <form method="post" action="{% url 'courses:admin_delete_category' cat.id %}" onsubmit="return confirm('Delete this category?');">
+                                    {% csrf_token %}
+                                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="smart-card p-4">
+    <h6 class="fw-bold mb-3">All Platform Courses ({{ courses.count }})</h6>
+    <div class="table-responsive">
+        <table class="table table-smart mb-0">
+            <thead>
+                <tr>
+                    <th>Course</th>
+                    <th>Instructor</th>
+                    <th>Category</th>
+                    <th>Students</th>
+                    <th>Status</th>
+                    <th class="text-end">Manage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in courses %}
+                <tr>
+                    <td><a href="{% url 'courses:detail' c.slug %}" class="fw-semibold text-dark">{{ c.title }}</a></td>
+                    <td class="small">{{ c.teacher.display_name }}</td>
+                    <td><span class="badge badge-soft-navy">{{ c.category.name|default:"—" }}</span></td>
+                    <td class="small">{{ c.student_count }}</td>
+                    <td>
+                        <span class="badge {% if c.is_published %}badge-soft-teal{% else %}badge-soft-amber{% endif %}">
+                            {% if c.is_published %}Published{% else %}Hidden{% endif %}
+                        </span>
+                        {% if c.is_featured %}<span class="badge badge-soft-violet">Featured</span>{% endif %}
+                    </td>
+                    <td class="text-end">
+                        <form method="post" action="{% url 'courses:admin_course_action' c.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle_publish">
+                            <button class="btn btn-sm btn-ghost">{% if c.is_published %}Unpublish{% else %}Publish{% endif %}</button>
+                        </form>
+                        <form method="post" action="{% url 'courses:admin_course_action' c.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle_feature">
+                            <button class="btn btn-sm btn-ghost">Feature</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

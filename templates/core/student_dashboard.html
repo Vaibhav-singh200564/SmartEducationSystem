@@ -1,0 +1,363 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard — EduPulse AI{% endblock %}
+{% block page_title %}Student Dashboard{% endblock %}
+{% block page_subtitle %}Your courses, upcoming exams, assignments, attendance, and doubt updates{% endblock %}
+
+{% block content %}
+<!-- Welcome & Profile Strip -->
+<div class="dashboard-welcome mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-8">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar-circle" style="width: 52px; height: 52px; font-size: 1.05rem;">
+                    {% if user.avatar %}
+                        <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
+                    {% else %}
+                        {{ user.initials }}
+                    {% endif %}
+                </div>
+                <div>
+                    <h2 class="h4 fw-bold mb-1">Welcome back, {{ user.display_name }}</h2>
+                    <p class="mb-0 small text-muted">
+                        {{ user.student_profile.program|default:"Student" }} &bull;
+                        {{ user.student_profile.student_id|default:user.username }} &bull;
+                        {{ metrics.weekly_activity.total }} learning action{{ metrics.weekly_activity.total|pluralize }} this week
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4 text-lg-end">
+            <a href="{% url 'examinations:exam_list' %}" class="btn btn-primary-smart btn-sm fw-semibold me-1 mb-1">
+                <i class="bi bi-camera-video me-1"></i> Examinations
+            </a>
+            <a href="{% url 'doubts:doubt_create' %}" class="btn btn-ghost btn-sm me-1 mb-1">
+                <i class="bi bi-question-circle me-1"></i> Ask a Doubt
+            </a>
+            <a href="{% url 'ai_assistant:home' %}" class="btn btn-ghost btn-sm mb-1">
+                <i class="bi bi-stars me-1"></i> AI Tutor
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- KPI Summary Cards (All Real DB Metrics) -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-navy"><i class="bi bi-book-half"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_enrolled }}</div>
+                <div class="stat-label">Enrolled Courses</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-teal"><i class="bi bi-award"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.completed_courses }}</div>
+                <div class="stat-label">Completed Courses</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-amber"><i class="bi bi-hourglass-split"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.pending_assignments_count }}</div>
+                <div class="stat-label">Pending Assignments</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-ocean"><i class="bi bi-patch-check"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.avg_quiz_score }}%</div>
+                <div class="stat-label">Avg Quiz Score</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-6 col-xl">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-teal"><i class="bi bi-calendar2-check"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.attendance_percentage }}%</div>
+                <div class="stat-label">Attendance Rate</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Enrolled Courses + Upcoming Exams & Assignments -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Enrolled Courses &amp; Continue Learning</h6>
+                <a href="{% url 'courses:list' %}" class="small fw-semibold">Browse Catalog</a>
+            </div>
+            <div class="d-flex flex-column gap-3">
+                {% for enr in metrics.enrollments %}
+                <div class="p-3 rounded-3 border d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                    <div class="flex-grow-1">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge badge-soft-navy">{{ enr.course.category.name|default:"Course" }}</span>
+                            {% if enr.is_completed %}<span class="badge badge-soft-teal">Completed</span>{% endif %}
+                        </div>
+                        <div class="fw-bold">{{ enr.course.title }}</div>
+                        {% if enr.last_lesson %}
+                        <div class="small text-muted">Last lesson: {{ enr.last_lesson.title }}</div>
+                        {% endif %}
+                        <div class="progress progress-smart mt-2" style="max-width: 340px;">
+                            <div class="progress-bar" style="width: {{ enr.progress_percent }}%;"></div>
+                        </div>
+                        <div class="small text-muted mt-1">{{ enr.progress_percent }}% completed</div>
+                    </div>
+                    <a href="{% url 'courses:learn' enr.course.slug %}" class="btn btn-primary-smart btn-sm flex-shrink-0">
+                        {% if enr.last_lesson %}Continue Learning{% else %}Open Course{% endif %}
+                    </a>
+                </div>
+                {% empty %}
+                <div class="text-center py-4 text-muted">
+                    <p class="mb-2">You haven't enrolled in any courses yet.</p>
+                    <a href="{% url 'courses:list' %}" class="btn btn-primary-smart btn-sm">Browse Courses</a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <!-- Upcoming Examinations -->
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-camera-video text-primary me-1"></i> Upcoming Examinations</h6>
+                <a href="{% url 'examinations:exam_list' %}" class="small fw-semibold">All Exams</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for ex in upcoming_exams %}
+                <a href="{% url 'examinations:exam_preflight' ex.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark">
+                    <div>
+                        <div class="fw-semibold small">{{ ex.title }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ ex.course.title }} &bull; {{ ex.duration_minutes }} min</div>
+                    </div>
+                    <span class="badge badge-soft-ocean">Start Check</span>
+                </a>
+                {% empty %}
+                <div class="text-muted small">No upcoming examinations scheduled.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Upcoming Assignments -->
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-warning me-1"></i> Upcoming Assignments</h6>
+                <a href="{% url 'assessments:assignment_list' %}" class="small fw-semibold">All Assignments</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for a in upcoming_deadlines %}
+                <a href="{% url 'assessments:assignment_detail' a.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark">
+                    <div>
+                        <div class="fw-semibold small">{{ a.title }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ a.course.title }}</div>
+                    </div>
+                    <span class="badge {% if a.is_overdue %}badge-soft-rose{% else %}badge-soft-amber{% endif %}">
+                        {{ a.due_date|date:"M d, H:i" }}
+                    </span>
+                </a>
+                {% empty %}
+                <div class="text-muted small">All caught up! No pending assignment deadlines.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Weekly Activity + Quiz/Exam Results + Doubt Updates -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-bold mb-0">Weekly Learning Activity</h6>
+                    <div class="small text-muted">Recorded actions across lessons, quizzes, exams, and assignments</div>
+                </div>
+                <a href="{% url 'analytics:home' %}" class="btn btn-sm btn-ghost">Full Analytics</a>
+            </div>
+            <div style="height: 230px;">
+                <canvas id="studentWeeklyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Recent Quiz &amp; Exam Results</h6>
+                <a href="{% url 'assessments:quiz_list' %}" class="small fw-semibold">All Quizzes</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for att in metrics.recent_exam_attempts|slice:":3" %}
+                <a href="{% url 'examinations:exam_result' att.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark">
+                    <div>
+                        <div class="fw-semibold small"><span class="badge badge-soft-navy me-1">Exam</span> {{ att.exam.title }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ att.submitted_at|date:"M d, Y" }}</div>
+                    </div>
+                    <span class="badge {% if att.passed %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">
+                        {% if att.exam.show_results_immediately %}{{ att.percentage }}%{% else %}Submitted{% endif %}
+                    </span>
+                </a>
+                {% endfor %}
+                {% for qatt in metrics.recent_attempts|slice:":3" %}
+                <a href="{% url 'assessments:quiz_result' qatt.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark">
+                    <div>
+                        <div class="fw-semibold small"><span class="badge badge-soft-ocean me-1">Quiz</span> {{ qatt.quiz.title }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ qatt.completed_at|date:"M d, Y" }}</div>
+                    </div>
+                    <span class="badge {% if qatt.passed %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">{{ qatt.percentage }}%</span>
+                </a>
+                {% endfor %}
+                {% if not metrics.recent_exam_attempts and not metrics.recent_attempts %}
+                <div class="text-muted small py-3">Complete a quiz or examination to see your recent scores here.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Doubt Updates, Notifications, Announcements & Learning Recommendations -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-question-circle text-primary me-1"></i> Doubt Session Updates</h6>
+                <a href="{% url 'doubts:doubt_list' %}" class="small fw-semibold">All Doubts</a>
+            </div>
+            <div class="d-flex flex-column gap-2 mb-3">
+                {% for d in recent_doubts %}
+                <a href="{% url 'doubts:doubt_detail' d.id %}" class="p-2 px-3 rounded-3 border text-decoration-none text-dark d-flex justify-content-between align-items-center">
+                    <div class="min-w-0 me-2">
+                        <div class="fw-semibold small text-truncate">{{ d.title }}</div>
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ d.course.title }}</div>
+                    </div>
+                    <span class="badge badge-soft-ocean flex-shrink-0">{{ d.get_status_display }}</span>
+                </a>
+                {% empty %}
+                <div class="text-muted small">No doubts posted yet.</div>
+                {% endfor %}
+            </div>
+            {% if upcoming_live_sessions %}
+            <div class="pt-2 border-top">
+                <div class="small fw-bold mb-2">Upcoming Live Sessions</div>
+                {% for ls in upcoming_live_sessions %}
+                <a href="{% url 'doubts:live_session_detail' ls.id %}" class="d-block p-2 rounded-3 bg-light text-decoration-none text-dark small mb-1">
+                    <div class="fw-semibold">{{ ls.title }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">{{ ls.scheduled_at|date:"M d, H:i" }}</div>
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-megaphone text-primary me-1"></i> Announcements &amp; Alerts</h6>
+                <a href="{% url 'notifications:list' %}" class="small fw-semibold">View All</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for ann in recent_announcements %}
+                <div class="p-2 px-3 rounded-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold small">{{ ann.title }}</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">{{ ann.created_at|date:"M d" }}</span>
+                    </div>
+                    <div class="small text-muted text-truncate">{{ ann.content }}</div>
+                </div>
+                {% empty %}
+                <div class="text-muted small">No recent announcements.</div>
+                {% endfor %}
+            </div>
+            {% if recent_notifications %}
+            <div class="pt-3 mt-3 border-top">
+                <div class="small fw-bold mb-2">Latest Notifications</div>
+                {% for n in recent_notifications|slice:":3" %}
+                <a href="{% url 'notifications:open' n.id %}" class="d-block small text-truncate mb-1 {% if not n.is_read %}fw-semibold{% else %}text-muted{% endif %}">
+                    &bull; {{ n.title }}
+                </a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="smart-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-compass text-primary me-1"></i> Recommendations</h6>
+                <button type="button" id="refreshRecsBtn" class="btn btn-sm btn-ghost" title="Refresh recommendations">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+            <div class="d-flex flex-column gap-2 flex-grow-1">
+                {% for rec in recommendations %}
+                <div class="p-2 px-3 rounded-3 border bg-light bg-opacity-50">
+                    <div class="fw-semibold small">{{ rec.title }}</div>
+                    <div class="small text-muted mb-1">{{ rec.reason|truncatewords:16 }}</div>
+                    {% if rec.course %}
+                        <a href="{% url 'courses:learn' rec.course.slug %}" class="small fw-semibold">Open <i class="bi bi-arrow-right"></i></a>
+                    {% else %}
+                        <a href="{% url 'ai_assistant:home' %}" class="small fw-semibold">Practice <i class="bi bi-arrow-right"></i></a>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="text-muted small">Complete lessons and quizzes to unlock personalized study recommendations.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_json|safe }};
+const weeklyCtx = document.getElementById('studentWeeklyChart');
+if (weeklyCtx) {
+    new Chart(weeklyCtx, {
+        type: 'bar',
+        data: {
+            labels: chartData.weekly_labels,
+            datasets: [{
+                label: 'Learning Actions',
+                data: chartData.weekly_counts,
+                backgroundColor: 'rgba(2, 117, 184, 0.85)',
+                borderRadius: 6,
+                maxBarThickness: 36,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+const refreshBtn = document.getElementById('refreshRecsBtn');
+if (refreshBtn) {
+    refreshBtn.addEventListener('click', async () => {
+        refreshBtn.disabled = true;
+        await fetch('{% url "analytics:api_refresh_recs" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') }
+        });
+        window.location.reload();
+    });
+}
+</script>
+{% endblock %}

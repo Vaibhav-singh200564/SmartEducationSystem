@@ -1,0 +1,163 @@
+{% extends user.is_authenticated|yesno:"base.html,base_public.html" %}
+{% block title %}{{ course.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ course.title }}{% endblock %}
+{% block page_subtitle %}{{ course.category.name|default:"Course" }} &bull; Taught by {{ course.teacher.display_name }}{% endblock %}
+
+{% block content %}
+<div class="{% if not user.is_authenticated %}container py-4{% endif %}">
+    <div class="hero-banner mb-4">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-8">
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <span class="badge bg-white bg-opacity-10 text-white">{{ course.category.name|default:"General" }}</span>
+                    <span class="badge bg-info text-dark">{{ course.get_level_display }}</span>
+                    {% if course.code %}<span class="badge bg-white bg-opacity-10 text-white">{{ course.code }}</span>{% endif %}
+                    <span class="badge bg-warning text-dark"><i class="bi bi-star-fill me-1"></i>5.0</span>
+                </div>
+                <h2 class="fw-bold mb-2">{{ course.title }}</h2>
+                <p class="text-white-50 mb-3">{{ course.short_description }}</p>
+                <div class="d-flex flex-wrap gap-4 small text-white-50">
+                    <span><i class="bi bi-person-badge me-1 text-info"></i> Instructor: <strong class="text-white">{{ course.teacher.display_name }}</strong></span>
+                    <span><i class="bi bi-play-circle me-1 text-info"></i> {{ lessons.count }} Lessons</span>
+                    <span><i class="bi bi-file-earmark-pdf me-1 text-info"></i> {{ materials_total }} Materials</span>
+                    <span><i class="bi bi-clock me-1 text-info"></i> {{ course.duration_hours }} Hours</span>
+                </div>
+            </div>
+            <div class="col-lg-4 text-lg-end">
+                {% if user.is_authenticated %}
+                    {% if has_access %}
+                        <a href="{% url 'courses:learn' course.slug %}" class="btn btn-teal btn-lg w-100 mb-2">
+                            <i class="bi bi-play-fill me-1"></i> {% if enrollment and enrollment.last_lesson %}Continue Learning{% else %}Open Learning Workspace{% endif %}
+                        </a>
+                        {% if user.is_student %}
+                        <form method="post" action="{% url 'courses:bookmark' course.slug %}" class="mb-2">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-light btn-sm w-100">
+                                <i class="bi bi-bookmark{% if is_bookmarked %}-fill text-primary{% endif %} me-1"></i>
+                                {% if is_bookmarked %}Bookmarked{% else %}Bookmark Course{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                        {% if user == course.teacher %}
+                            <a href="{% url 'courses:manage_content' course.slug %}" class="btn btn-light w-100">Manage Course Content</a>
+                        {% endif %}
+                    {% elif user.is_student %}
+                        <form method="post" action="{% url 'courses:enroll' course.slug %}" class="mb-2">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-teal btn-lg w-100">
+                                <i class="bi bi-check2-circle me-1"></i> Enroll in Course
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'courses:bookmark' course.slug %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-light btn-sm w-100">
+                                <i class="bi bi-bookmark{% if is_bookmarked %}-fill text-primary{% endif %} me-1"></i>
+                                {% if is_bookmarked %}Bookmarked{% else %}Bookmark Course{% endif %}
+                            </button>
+                        </form>
+                    {% endif %}
+                {% else %}
+                    <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-teal btn-lg w-100">
+                        Sign In to Enroll
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="smart-card p-4 mb-4">
+                <h5 class="fw-bold mb-3">About This Course</h5>
+                <p class="text-secondary mb-3" style="white-space: pre-line;">{{ course.description }}</p>
+                {% if course.topics_tags %}
+                <div class="pt-2 border-top">
+                    <div class="small fw-semibold text-muted mb-2">Key Topics Covered</div>
+                    <span class="badge badge-soft-violet me-1">{{ course.topics_tags }}</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="smart-card p-4">
+                <h5 class="fw-bold mb-3">Course Syllabus ({{ lessons.count }} Lessons)</h5>
+                <div class="d-flex flex-column gap-2">
+                    {% for lesson in lessons %}
+                    <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="badge badge-soft-navy rounded-pill">{{ lesson.order }}</span>
+                            <div>
+                                <div class="fw-semibold">{{ lesson.title }}</div>
+                                <div class="small text-muted">{{ lesson.duration_minutes }} min {% if lesson.topic_tag %}&bull; {{ lesson.topic_tag }}{% endif %}</div>
+                            </div>
+                        </div>
+                        {% if has_access %}
+                            <a href="{% url 'courses:learn_lesson' course.slug lesson.id %}" class="btn btn-sm btn-ghost">Watch / Read</a>
+                        {% else %}
+                            <span class="small text-muted"><i class="bi bi-lock"></i> Enrolled only</span>
+                        {% endif %}
+                    </div>
+                    {% empty %}
+                    <div class="text-muted small">Lessons are being prepared by the instructor.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4 d-flex flex-column gap-4">
+            <div class="smart-card p-4">
+                <h6 class="fw-bold mb-3">Assessments Included</h6>
+                <div class="d-flex justify-content-between py-2 border-bottom small">
+                    <span class="text-muted">Interactive Quizzes</span>
+                    <span class="fw-bold">{{ quizzes.count }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-2 border-bottom small">
+                    <span class="text-muted">Assignments</span>
+                    <span class="fw-bold">{{ assignments.count }}</span>
+                </div>
+                <div class="d-flex justify-content-between py-2 small">
+                    <span class="text-muted">Study Materials</span>
+                    <span class="fw-bold">{{ materials_total }}</span>
+                </div>
+            </div>
+
+            {% if user.is_authenticated %}
+            <div class="smart-card p-4">
+                <h6 class="fw-bold mb-2">Content Quality</h6>
+                <p class="small text-muted mb-3">Notice an error or inappropriate material in this course?</p>
+                <button type="button" class="btn btn-sm btn-outline-secondary w-100" data-bs-toggle="modal" data-bs-target="#reportModal">
+                    <i class="bi bi-flag me-1"></i> Report Course Issue
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if user.is_authenticated %}
+<div class="modal fade" id="reportModal" tabindex="-1">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'courses:report' course.slug %}" class="modal-content rounded-4 border-0">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">Report Course Content</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Subject</label>
+                    <input type="text" name="subject" class="form-control smart-input" placeholder="Brief issue summary" required>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">Details</label>
+                    <textarea name="reason" rows="3" class="form-control smart-input" placeholder="Describe the issue for administrators..." required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary-smart btn-sm">Submit Report</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

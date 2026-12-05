@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Manage Announcements — EduPulse AI{% endblock %}
+{% block page_title %}Announcements Publisher{% endblock %}
+{% block page_subtitle %}Send course updates or platform-wide notices with automatic student alerts{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Publish New Announcement</h6>
+            <form method="post">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                        <div class="form-check">{{ field }} <label class="form-check-label small fw-semibold">{{ field.label }}</label></div>
+                    {% else %}
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                    {% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary-smart w-100"><i class="bi bi-megaphone me-1"></i> Publish &amp; Notify</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Published Announcements ({{ announcements.count }})</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for ann in announcements %}
+                <div class="p-3 rounded-3 border d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        <div class="d-flex gap-2 align-items-center mb-1">
+                            <span class="badge badge-soft-navy">{{ ann.get_audience_display }}</span>
+                            {% if ann.course %}<span class="badge badge-soft-teal">{{ ann.course.title }}</span>{% endif %}
+                        </div>
+                        <div class="fw-bold">{{ ann.title }}</div>
+                        <div class="small text-muted">{{ ann.content }}</div>
+                    </div>
+                    <form method="post" action="{% url 'notifications:delete_announcement' ann.id %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+                {% empty %}
+                <div class="text-muted small py-3">No announcements published yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

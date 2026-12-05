@@ -1,0 +1,84 @@
+{% load static %}
+<div class="course-card-shell">
+    <div class="course-catalog-card">
+        <div class="course-thumb-wrap">
+            {% if course.thumbnail %}
+                <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" loading="lazy" onerror="this.src='{% static course.cover_image_static %}'">
+            {% else %}
+                <img src="{% static course.cover_image_static %}" alt="{{ course.title }}" loading="lazy">
+            {% endif %}
+            <div class="course-thumb-badge-overlay">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <span class="badge text-white" style="background: rgba(15, 23, 42, 0.82); border: 1px solid rgba(255, 255, 255, 0.22); backdrop-filter: blur(6px); font-size: 0.7rem;">
+                        {{ course.category.name|default:"Course" }}
+                    </span>
+                    {% if course.code %}
+                    <span class="badge text-white" style="background: rgba(15, 23, 42, 0.72); font-size: 0.68rem;">{{ course.code }}</span>
+                    {% endif %}
+                </div>
+                <div class="d-flex justify-content-between align-items-end">
+                    <span class="small fw-medium text-white" style="font-size: 0.74rem;">
+                        <i class="bi bi-person-fill me-1"></i>{{ course.teacher.display_name }}
+                    </span>
+                    <span class="badge bg-light text-dark fw-semibold" style="font-size: 0.68rem;">{{ course.get_level_display }}</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-3 d-flex flex-column flex-grow-1">
+            <div class="d-flex justify-content-between align-items-center small text-muted mb-2" style="font-size: 0.76rem;">
+                <span><i class="bi bi-clock me-1"></i>{{ course.duration_hours }}h &bull; {{ course.lesson_count|default:course.lessons.count }} lessons</span>
+                <span class="fw-semibold text-dark">
+                    {% if course.fee_amount > 0 %}INR {{ course.fee_amount }}{% else %}Free{% endif %}
+                </span>
+            </div>
+
+            <h6 class="fw-bold text-dark mb-2" style="line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em;">
+                <a href="{% url 'courses:detail' course.slug %}" class="text-dark">{{ course.title }}</a>
+            </h6>
+
+            <div class="small text-muted mb-3 flex-grow-1" style="font-size: 0.82rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
+                {{ course.short_description|default:course.description|truncatewords:18 }}
+            </div>
+
+            <div class="mt-auto pt-2 border-top d-flex align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-1 flex-grow-1">
+                    {% if enrolled_ids and course.id in enrolled_ids %}
+                        <a href="{% url 'courses:learn' course.slug %}" class="btn btn-sm btn-teal w-100">Continue Learning</a>
+                    {% else %}
+                        <a href="{% url 'courses:detail' course.slug %}" class="btn btn-sm btn-primary-smart w-100">View Course</a>
+                    {% endif %}
+                </div>
+
+                {% if user.is_authenticated and user.is_student %}
+                <form method="post" action="{% url 'courses:bookmark' course.slug %}" class="m-0">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <button type="submit"
+                        class="wishlist-btn {% if bookmarked_ids and course.id in bookmarked_ids %}wishlisted{% endif %}"
+                        title="{% if bookmarked_ids and course.id in bookmarked_ids %}Remove bookmark{% else %}Bookmark course{% endif %}"
+                        aria-label="Bookmark course">
+                        <i class="bi bi-bookmark{% if bookmarked_ids and course.id in bookmarked_ids %}-fill{% endif %}"></i>
+                    </button>
+                </form>
+                {% else %}
+                <button type="button"
+                    class="btn btn-sm btn-ghost px-2 quick-preview-trigger"
+                    title="Quick preview"
+                    data-title="{{ course.title }}"
+                    data-category="{{ course.category.name|default:'Course' }}"
+                    data-level="{{ course.get_level_display }}"
+                    data-duration="{{ course.duration_hours }} hours"
+                    data-lessons="{{ course.lesson_count|default:course.lessons.count }} lessons"
+                    data-teacher="{{ course.teacher.display_name }}"
+                    data-desc="{{ course.short_description|default:course.description|truncatewords:32 }}"
+                    data-topics="{{ course.topics_tags }}"
+                    data-url="{% url 'courses:detail' course.slug %}"
+                    data-cta="View Course">
+                    <i class="bi bi-info-circle"></i>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>

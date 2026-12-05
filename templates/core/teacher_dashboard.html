@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Teacher Dashboard — EduPulse AI{% endblock %}
+{% block page_title %}Teacher Dashboard{% endblock %}
+{% block page_subtitle %}Manage assigned courses, exams, assignments, student doubts, and attendance{% endblock %}
+
+{% block content %}
+<div class="dashboard-welcome mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-lg-6">
+            <div class="small fw-semibold text-muted text-uppercase mb-2">Faculty Workspace</div>
+            <h2 class="h4 fw-bold mb-1">Welcome, {{ user.display_name }}</h2>
+            <p class="mb-0 small text-muted">Manage your courses, conduct proctored examinations, resolve student doubts, and track class progress.</p>
+        </div>
+        <div class="col-lg-6 d-flex flex-wrap gap-2 justify-content-lg-end">
+            <a href="{% url 'courses:create' %}" class="btn btn-primary-smart btn-sm fw-semibold"><i class="bi bi-plus-lg me-1"></i> New Course</a>
+            <a href="{% url 'examinations:exam_create' %}" class="btn btn-ghost btn-sm"><i class="bi bi-camera-video me-1"></i> Create Exam</a>
+            <a href="{% url 'assessments:assignment_create' %}" class="btn btn-ghost btn-sm"><i class="bi bi-file-earmark-plus me-1"></i> New Assignment</a>
+            <a href="{% url 'doubts:live_session_create' %}" class="btn btn-ghost btn-sm"><i class="bi bi-broadcast me-1"></i> Live Session</a>
+        </div>
+    </div>
+</div>
+
+<!-- Teacher KPI Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-navy"><i class="bi bi-journal-bookmark"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_courses }}</div>
+                <div class="stat-label">Assigned Courses</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-teal"><i class="bi bi-people"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.total_students }}</div>
+                <div class="stat-label">Enrolled Students</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-amber"><i class="bi bi-inbox"></i></div>
+            <div>
+                <div class="stat-value">{{ metrics.pending_evaluations_count }}</div>
+                <div class="stat-label">Awaiting Grading</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card d-flex align-items-center gap-3">
+            <div class="stat-icon icon-rose"><i class="bi bi-question-circle"></i></div>
+            <div>
+                <div class="stat-value">{{ open_doubts_count }}</div>
+                <div class="stat-label">Open Student Doubts</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Performance Overview + Open Doubts & Live Sessions -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                    <h6 class="fw-bold mb-0">Student Performance Overview</h6>
+                    <div class="small text-muted">Average quiz score vs. completion rate across your courses</div>
+                </div>
+                <a href="{% url 'analytics:home' %}" class="btn btn-sm btn-ghost">Class Analytics</a>
+            </div>
+            <div style="height: 250px;">
+                <canvas id="teacherCourseChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-question-circle text-danger me-1"></i> Open Student Doubts</h6>
+                <a href="{% url 'doubts:doubt_list' %}" class="small fw-semibold">Manage Doubts</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for d in open_doubts %}
+                <a href="{% url 'doubts:doubt_detail' d.id %}" class="p-2 px-3 rounded-3 border text-decoration-none text-dark d-flex justify-content-between align-items-center">
+                    <div class="min-w-0 me-2">
+                        <div class="fw-semibold small text-truncate">{{ d.title }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ d.student.display_name }} &bull; {{ d.course.title }}</div>
+                    </div>
+                    <span class="badge badge-soft-amber">{{ d.get_status_display }}</span>
+                </a>
+                {% empty %}
+                <div class="text-muted small">No open doubts right now.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0"><i class="bi bi-broadcast text-primary me-1"></i> Live Doubt Sessions</h6>
+                <a href="{% url 'doubts:live_session_list' %}" class="small fw-semibold">All Sessions</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for ls in upcoming_live_sessions %}
+                <a href="{% url 'doubts:live_session_detail' ls.id %}" class="p-2 px-3 rounded-3 border text-decoration-none text-dark d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold small">{{ ls.title }}</div>
+                        <div class="text-muted" style="font-size: 0.74rem;">{{ ls.scheduled_at|date:"M d, H:i" }}</div>
+                    </div>
+                    <span class="badge badge-soft-ocean">{{ ls.get_status_display }}</span>
+                </a>
+                {% empty %}
+                <div class="text-muted small">No live sessions scheduled.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Submissions Awaiting Grading + Assigned Courses + Exams & Recent Activity -->
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="smart-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Submissions Awaiting Grading</h6>
+                <a href="{% url 'assessments:assignment_list' %}" class="small fw-semibold">All Assignments</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-smart mb-0">
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Assignment</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in metrics.recent_submissions %}
+                        <tr>
+                            <td class="fw-semibold small">{{ sub.student.display_name }}</td>
+                            <td>
+                                <div class="small fw-medium">{{ sub.assignment.title }}</div>
+                                <div class="text-muted" style="font-size: 0.74rem;">{{ sub.assignment.course.title }}</div>
+                            </td>
+                            <td>
+                                <span class="badge {% if sub.status == 'graded' %}badge-soft-teal{% else %}badge-soft-amber{% endif %}">
+                                    {{ sub.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <a href="{% url 'assessments:assignment_evaluate' sub.assignment.id %}" class="btn btn-sm btn-primary-smart">Evaluate</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No student submissions yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 d-flex flex-column gap-4">
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Assigned Courses &amp; Attendance</h6>
+                <a href="{% url 'attendance:home' %}" class="small fw-semibold">Attendance Manager</a>
+            </div>
+            <div class="d-flex flex-column gap-2">
+                {% for c in metrics.courses %}
+                <div class="p-3 rounded-3 border d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <div class="fw-bold small">{{ c.title }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ c.student_count }} students &bull; {{ c.lesson_count }} lessons</div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <a href="{% url 'attendance:home' %}?course={{ c.id }}" class="btn btn-sm btn-ghost">Attendance</a>
+                        <a href="{% url 'courses:manage_content' c.slug %}" class="btn btn-sm btn-primary-smart">Manage</a>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center py-3 text-muted small">Create your first course to start teaching.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="smart-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-bold mb-0">Examinations &amp; Recent Activity</h6>
+                <a href="{% url 'examinations:exam_list' %}" class="small fw-semibold">All Exams</a>
+            </div>
+            {% for ex in upcoming_exams %}
+            <a href="{% url 'examinations:exam_attempts' ex.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center text-decoration-none text-dark mb-2 small">
+                <span class="fw-semibold">{{ ex.title }} ({{ ex.course.title }})</span>
+                <span class="badge badge-soft-ocean">View Attempts</span>
+            </a>
+            {% endfor %}
+            <div class="mt-2 pt-2 border-top">
+                {% for act in recent_activities|slice:":4" %}
+                <div class="small text-muted mb-1">
+                    <strong class="text-dark">{{ act.actor.display_name|default:"System" }}</strong> {{ act.action }}{% if act.target %} ({{ act.target }}){% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const chartData = {{ chart_json|safe }};
+const ctx = document.getElementById('teacherCourseChart');
+if (ctx) {
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: chartData.course_labels.length ? chartData.course_labels : ['No Courses'],
+            datasets: [
+                {
+                    label: 'Avg Quiz Score (%)',
+                    data: chartData.course_scores.length ? chartData.course_scores : [0],
+                    backgroundColor: '#0275b8',
+                    borderRadius: 6,
+                },
+                {
+                    label: 'Avg Completion (%)',
+                    data: chartData.course_completion.length ? chartData.course_completion : [0],
+                    backgroundColor: '#0d9488',
+                    borderRadius: 6,
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true, max: 100 } }
+        }
+    });
+}
+</script>
+{% endblock %}

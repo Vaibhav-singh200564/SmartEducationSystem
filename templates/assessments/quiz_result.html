@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Quiz Results: {{ quiz.title }} — EduPulse AI{% endblock %}
+{% block page_title %}Quiz Results{% endblock %}
+{% block page_subtitle %}{{ quiz.title }} &bull; {{ quiz.course.title }}{% endblock %}
+
+{% block content %}
+<div class="hero-banner mb-4">
+    <div class="row align-items-center g-3">
+        <div class="col-md-8">
+            <span class="badge {% if attempt.passed %}bg-info text-dark{% else %}bg-danger text-white{% endif %} rounded-pill px-3 py-1 mb-2">
+                {% if attempt.passed %}Passed Assessment{% else %}Needs Review{% endif %}
+            </span>
+            <h2 class="fw-bold mb-1">You scored {{ attempt.percentage }}% ({{ attempt.score|floatformat:0 }}/{{ attempt.total_points }})</h2>
+            <p class="text-white-50 mb-0">Passing threshold: {{ quiz.passing_score }}% &bull; Completed {{ attempt.completed_at|date:"M d, Y H:i" }}</p>
+        </div>
+        <div class="col-md-4 text-md-end">
+            <a href="{% url 'ai_assistant:home' %}" class="btn btn-teal me-2"><i class="bi bi-stars me-1"></i> Review with AI</a>
+            <a href="{% url 'courses:learn' quiz.course.slug %}" class="btn btn-light fw-semibold">Back to Course</a>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="smart-card p-4">
+            <h5 class="fw-bold mb-3">Answer Breakdown &amp; Explanations</h5>
+            <div class="d-flex flex-column gap-3">
+                {% for item in review_items %}
+                <div class="p-4 rounded-3 border {% if item.is_correct %}border-success bg-success bg-opacity-10{% else %}border-danger bg-danger bg-opacity-10{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div class="fw-bold">Q{{ forloop.counter }}. {{ item.question.prompt }}</div>
+                        <span class="badge {% if item.is_correct %}bg-success{% else %}bg-danger{% endif %} flex-shrink-0">
+                            {% if item.is_correct %}Correct{% else %}Incorrect{% endif %}
+                        </span>
+                    </div>
+                    <div class="small mb-1">
+                        <strong>Your Answer:</strong>
+                        {% if item.selected %}{{ item.selected }}. {{ item.selected_text }}{% else %}No answer{% endif %}
+                    </div>
+                    {% if not item.is_correct %}
+                    <div class="small text-success fw-semibold mb-2">
+                        <strong>Correct Answer:</strong> {{ item.question.correct_option }}. {{ item.correct_text }}
+                    </div>
+                    {% endif %}
+                    {% if item.question.explanation %}
+                    <div class="small p-2 px-3 rounded-3 bg-white border mt-2">
+                        <i class="bi bi-lightbulb text-warning me-1"></i> <strong>Explanation:</strong> {{ item.question.explanation }}
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Attempt History</h6>
+            {% for h in history %}
+            <a href="{% url 'assessments:quiz_result' h.id %}" class="p-2 px-3 rounded-3 border d-flex justify-content-between align-items-center mb-2 text-decoration-none text-dark {% if h.id == attempt.id %}bg-light border-primary{% endif %}">
+                <div class="small">{{ h.completed_at|date:"M d, H:i" }}</div>
+                <span class="badge {% if h.passed %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">{{ h.percentage }}%</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

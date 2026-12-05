@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}AI Quiz Generator — EduPulse AI{% endblock %}
+{% block page_title %}AI Quiz Generator{% endblock %}
+{% block page_subtitle %}Generate 4-option MCQs with explanations from any topic or uploaded material{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="smart-card p-4 p-md-5">
+            <div class="d-flex align-items-center gap-3 mb-4">
+                <div class="stat-icon icon-violet"><i class="bi bi-magic"></i></div>
+                <div>
+                    <h5 class="fw-bold mb-0">Generate Smart Assessment</h5>
+                    <div class="small text-muted">Review &amp; edit every generated question before publishing to students.</div>
+                </div>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    {% for field in form %}
+                    <div class="col-md-{% if field.name in 'num_questions,difficulty' %}6{% else %}12{% endif %}">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-violet btn-lg w-100 mt-4">
+                    <i class="bi bi-stars me-1"></i> Generate Quiz Questions
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Exam Result: {{ exam.title }} — EduPulse AI{% endblock %}
+{% block page_title %}Examination Result{% endblock %}
+{% block page_subtitle %}{{ exam.title }} &bull; {{ exam.course.title }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="smart-card p-4 mb-4">
+            {% if attempt.status == 'terminated' %}
+            <div class="alert alert-danger border-0 rounded-3 mb-3 small">
+                <i class="bi bi-x-octagon-fill me-2"></i>
+                <strong>Examination Auto-Submitted:</strong> This attempt was automatically submitted because the combined integrity violation limit ({{ exam.max_integrity_violations }}) was exceeded.
+            </div>
+            {% endif %}
+
+            {% if can_see_score %}
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 border-bottom mb-3 exam-result-summary">
+                <div>
+                    <span class="badge {% if attempt.status == 'terminated' %}badge-soft-rose{% elif attempt.passed %}badge-soft-teal{% else %}badge-soft-rose{% endif %} mb-2">
+                        {% if attempt.status == 'terminated' %}TERMINATED{% elif attempt.passed %}PASSED{% else %}NEEDS IMPROVEMENT{% endif %}
+                    </span>
+                    <h2 class="fw-bold mb-0">{{ attempt.percentage }}% <span class="fs-5 text-muted fw-normal">({{ attempt.score }} / {{ attempt.total_marks }} marks)</span></h2>
+                </div>
+                <div class="text-lg-end small text-muted">
+                    <div>Status: <strong class="text-dark">{{ attempt.get_status_display }}</strong></div>
+                    <div>Started: {{ attempt.started_at|date:"M d, Y H:i:s" }}</div>
+                    <div>Submitted: {{ attempt.submitted_at|date:"M d, Y H:i:s" }}</div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info rounded-3 mb-0">
+                <i class="bi bi-check-circle-fill me-2"></i>
+                Your examination has been submitted on {{ attempt.submitted_at|date:"M d, Y H:i" }}. Results will be released by your instructor.
+            </div>
+            {% endif %}
+
+            {% if can_review_answers and review_items %}
+            <h6 class="fw-bold mt-3 mb-3">Answer Breakdown</h6>
+            <div class="d-flex flex-column gap-3">
+                {% for item in review_items %}
+                <div class="p-3 rounded-3 border {% if item.is_correct %}border-success-subtle bg-success-subtle bg-opacity-10{% else %}border-danger-subtle bg-danger-subtle bg-opacity-10{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div class="fw-semibold small">Q{{ forloop.counter }}. {{ item.question.prompt }}</div>
+                        <span class="badge {% if item.is_correct %}badge-soft-teal{% else %}badge-soft-rose{% endif %}">
+                            {{ item.marks }}/{{ item.question.marks }}
+                        </span>
+                    </div>
+                    <div class="small">Your answer: <strong>{{ item.selected|default:"—" }}</strong> ({{ item.selected_text }})</div>
+                    <div class="small text-success">Correct answer: <strong>{{ item.question.correct_option }}</strong> ({{ item.correct_text }})</div>
+                    {% if item.question.explanation %}
+                    <div class="small text-muted mt-1"><i class="bi bi-lightbulb me-1"></i>{{ item.question.explanation }}</div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-camera-video text-primary me-1"></i> Camera &amp; Session Log</h6>
+            <div class="small text-muted mb-3">
+                Consent recorded: <strong>{{ attempt.camera_consented|yesno:"Yes,No" }}</strong> &bull;
+                Interruptions: <strong>{{ disconnect_count }}</strong>
+            </div>
+            <div class="d-flex flex-column gap-2 exam-event-list">
+                {% for ev in monitoring_events %}
+                <div class="p-2 px-3 rounded-3 bg-light small exam-event-item">
+                    <div class="fw-semibold">{{ ev.get_event_type_display }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">{{ ev.created_at|date:"H:i:s" }}{% if ev.details %} &bull; {{ ev.details }}{% endif %}</div>
+                </div>
+                {% empty %}
+                <div class="small text-muted">No monitoring events logged.</div>
+                {% endfor %}
+            </div>
+            <a href="{% url 'examinations:exam_list' %}" class="btn btn-ghost btn-sm w-100 mt-3">Back to Examinations</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

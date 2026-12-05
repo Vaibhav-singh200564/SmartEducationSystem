@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Pre-Exam Check: {{ exam.title }} — EduPulse AI{% endblock %}
+{% block page_title %}Examination Check-In{% endblock %}
+{% block page_subtitle %}{{ exam.title }} &bull; {{ exam.course.title }}{% endblock %}
+
+{% block content %}
+<div class="row g-4 justify-content-center">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 mb-4">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="badge badge-soft-navy"><i class="bi bi-clock me-1"></i>{{ exam.duration_minutes }} Minutes</span>
+                <span class="badge badge-soft-teal"><i class="bi bi-question-circle me-1"></i>{{ exam.questions.count }} Questions ({{ exam.total_marks }} Marks)</span>
+                <span class="badge badge-soft-amber">Attempt {{ attempts_used|add:1 }} of {{ exam.max_attempts }}</span>
+            </div>
+
+            <h5 class="fw-bold mb-2">Examination Instructions</h5>
+            <p class="small text-secondary" style="white-space: pre-line;">{{ exam.instructions }}</p>
+
+            <h6 class="fw-bold mt-4 mb-2">Examination Rules</h6>
+            <div class="p-3 rounded-3 bg-light border small text-secondary" style="white-space: pre-line;">{{ exam.rules }}</div>
+            {% if exam.require_fullscreen %}
+            <div class="alert alert-warning border-0 small mt-3 mb-0">
+                <i class="bi bi-arrows-fullscreen me-1"></i>
+                <strong>Fullscreen &amp; Tab Monitoring:</strong> Fullscreen mode is enforced throughout the exam. Tab switches and fullscreen exits are combined; the exam pauses for each interruption and auto-submits after more than <strong>{{ exam.max_integrity_violations }} violations</strong>.
+            </div>
+            {% endif %}
+
+            {% if exam.require_camera %}
+            <div class="p-3 rounded-3 border border-info bg-info bg-opacity-10 mt-4">
+                <h6 class="fw-bold small mb-1"><i class="bi bi-shield-check text-primary me-1"></i> Transparent Camera Monitoring &amp; Privacy Notice</h6>
+                <ul class="small text-secondary mb-0 ps-3">
+                    <li>This examination requires an active webcam during the session.</li>
+                    <li><strong>Live Preview &amp; Status Only:</strong> We display a live camera preview and record only camera connection/disconnection timestamps.</li>
+                    <li><strong>No Secret Recording:</strong> Video is <strong>not recorded or stored</strong>, and no automated facial recognition or cheating accusation algorithms are used.</li>
+                    <li>If your camera disconnects during the exam, a warning is displayed and the event is logged for instructor review.</li>
+                </ul>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">
+                {% if exam.require_camera %}
+                    <i class="bi bi-camera-video text-primary me-1"></i> Step 1: Verify Camera &amp; Consent
+                {% else %}
+                    <i class="bi bi-check2-square text-primary me-1"></i> Confirm Rules &amp; Begin
+                {% endif %}
+            </h6>
+
+            {% if exam.require_camera %}
+            <div class="rounded-3 overflow-hidden bg-dark position-relative mb-3" style="aspect-ratio: 4/3;">
+                <video id="preflightVideo" autoplay muted playsinline class="w-100 h-100 object-fit-cover"></video>
+                <div id="preflightPlaceholder" class="position-absolute inset-0 d-flex flex-column justify-content-center align-items-center text-white-50 p-3 text-center" style="inset: 0;">
+                    <i class="bi bi-camera-video-off fs-2 mb-2"></i>
+                    <div class="small">Click "Enable &amp; Verify Camera" below to preview your webcam.</div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-3 exam-camera-check-actions">
+                <span id="cameraStatusBadge" class="badge badge-soft-amber">Camera Not Checked</span>
+                <button type="button" id="checkCameraBtn" class="btn btn-sm btn-ocean exam-camera-check-button">
+                    <i class="bi bi-camera-video me-1"></i> Enable &amp; Verify Camera
+                </button>
+            </div>
+            <div id="cameraErrorMsg" class="alert alert-danger small py-2 d-none"></div>
+            {% endif %}
+
+            <form method="post" id="startExamForm">
+                {% csrf_token %}
+                <input type="hidden" name="camera_verified" id="cameraVerifiedInput" value="{% if exam.require_camera %}0{% else %}1{% endif %}">
+
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="consentCheck" name="{% if exam.require_camera %}camera_consented{% else %}rules_accepted{% endif %}" required>
+                    <label class="form-check-label small exam-consent-label" for="consentCheck">
+                        {% if exam.require_camera %}
+                            I have read the instructions and privacy notice, and I explicitly consent to live webcam status monitoring during this examination.
+                        {% else %}
+                            I have read and agree to follow the examination instructions and rules.
+                        {% endif %}
+                    </label>
+                </div>
+
+                <button type="submit" id="startExamBtn" class="btn btn-primary-smart w-100 py-2" {% if exam.require_camera %}disabled{% endif %}>
+                    <i class="bi bi-play-circle me-1"></i> Start Examination
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const requireCamera = {{ exam.require_camera|yesno:"true,false" }};
+const checkBtn = document.getElementById('checkCameraBtn');
+const videoEl = document.getElementById('preflightVideo');
+const placeholderEl = document.getElementById('preflightPlaceholder');
+const statusBadge = document.getElementById('cameraStatusBadge');
+const errorBox = document.getElementById('cameraErrorMsg');
+const verifiedInput = document.getElementById('cameraVerifiedInput');
+const consentCheck = document.getElementById('consentCheck');
+const startBtn = document.getElementById('startExamBtn');
+
+let preflightStream = null;
+
+function updateStartButton() {
+    const camOk = !requireCamera || verifiedInput.value === '1';
+    const consented = consentCheck && consentCheck.checked;
+    startBtn.disabled = !(camOk && consented);
+}
+
+if (consentCheck) {
+    consentCheck.addEventListener('change', updateStartButton);
+}
+
+if (requireCamera && checkBtn) {
+    checkBtn.addEventListener('click', async () => {
+        errorBox.classList.add('d-none');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            errorBox.textContent = 'Your browser does not support webcam access (getUserMedia). Please use a modern browser over HTTPS or localhost.';
+            errorBox.classList.remove('d-none');
+            return;
+        }
+        checkBtn.disabled = true;
+        checkBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Checking...';
+        try {
+            if (preflightStream) {
+                preflightStream.getTracks().forEach(t => t.stop());
+            }
+            preflightStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            videoEl.srcObject = preflightStream;
+            placeholderEl.classList.add('d-none');
+            verifiedInput.value = '1';
+            statusBadge.className = 'badge badge-soft-teal';
+            statusBadge.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i>Camera Ready';
+            checkBtn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i> Re-check Camera';
+        } catch (err) {
+            verifiedInput.value = '0';
+            statusBadge.className = 'badge badge-soft-rose';
+            statusBadge.textContent = 'Camera Permission Denied / Unavailable';
+            errorBox.textContent = 'Unable to access webcam: ' + (err.message || 'Permission denied or no camera found.');
+            errorBox.classList.remove('d-none');
+            checkBtn.innerHTML = '<i class="bi bi-camera-video me-1"></i> Retry Camera Access';
+        } finally {
+            checkBtn.disabled = false;
+            updateStartButton();
+        }
+    });
+}
+
+window.addEventListener('beforeunload', () => {
+    if (preflightStream) {
+        preflightStream.getTracks().forEach(t => t.stop());
+    }
+});
+</script>
+{% endblock %}

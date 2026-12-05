@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Take Quiz: {{ quiz.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ quiz.title }}{% endblock %}
+{% block page_subtitle %}{{ quiz.course.title }} &bull; Passing Score: {{ quiz.passing_score }}%{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="smart-card p-4 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <span class="badge badge-soft-violet me-2">Attempt {{ attempts_used|add:1 }} of {{ quiz.max_attempts }}</span>
+                <span class="small text-muted">{{ questions|length }} Questions</span>
+            </div>
+            <div class="d-flex align-items-center gap-2 fw-bold text-primary">
+                <i class="bi bi-stopwatch fs-5"></i>
+                <span id="quizTimerDisplay">{{ quiz.time_limit_minutes }}:00</span>
+            </div>
+        </div>
+
+        <form method="post" id="quizSubmitForm">
+            {% csrf_token %}
+            {% for q in questions %}
+            <div class="smart-card p-4 mb-3">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                    <div class="fw-bold">Q{{ forloop.counter }}. {{ q.prompt }}</div>
+                    <span class="badge badge-soft-navy flex-shrink-0">{{ q.points }} pt</span>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <label class="p-3 rounded-3 border d-flex align-items-center gap-2 cursor-pointer">
+                        <input type="radio" name="question_{{ q.id }}" value="A" class="form-check-input mt-0" required>
+                        <span><strong>A.</strong> {{ q.option_a }}</span>
+                    </label>
+                    <label class="p-3 rounded-3 border d-flex align-items-center gap-2 cursor-pointer">
+                        <input type="radio" name="question_{{ q.id }}" value="B" class="form-check-input mt-0">
+                        <span><strong>B.</strong> {{ q.option_b }}</span>
+                    </label>
+                    <label class="p-3 rounded-3 border d-flex align-items-center gap-2 cursor-pointer">
+                        <input type="radio" name="question_{{ q.id }}" value="C" class="form-check-input mt-0">
+                        <span><strong>C.</strong> {{ q.option_c }}</span>
+                    </label>
+                    <label class="p-3 rounded-3 border d-flex align-items-center gap-2 cursor-pointer">
+                        <input type="radio" name="question_{{ q.id }}" value="D" class="form-check-input mt-0">
+                        <span><strong>D.</strong> {{ q.option_d }}</span>
+                    </label>
+                </div>
+            </div>
+            {% endfor %}
+
+            <div class="d-flex justify-content-between align-items-center mt-4">
+                <a href="{% url 'courses:learn' quiz.course.slug %}" class="btn btn-ghost">Back to Course</a>
+                <button type="submit" class="btn btn-primary-smart btn-lg px-4">
+                    <i class="bi bi-check2-circle me-1"></i> Submit Quiz &amp; View Results
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let remainingSeconds = {{ quiz.time_limit_minutes }} * 60;
+const timerEl = document.getElementById('quizTimerDisplay');
+const interval = setInterval(() => {
+    remainingSeconds--;
+    if (remainingSeconds <= 0) {
+        clearInterval(interval);
+        document.getElementById('quizSubmitForm').submit();
+        return;
+    }
+    const mins = Math.floor(remainingSeconds / 60);
+    const secs = String(remainingSeconds % 60).padStart(2, '0');
+    timerEl.textContent = `${mins}:${secs}`;
+    if (remainingSeconds < 60) timerEl.classList.add('text-danger');
+}, 1000);
+</script>
+{% endblock %}

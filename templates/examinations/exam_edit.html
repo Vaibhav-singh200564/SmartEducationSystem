@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Edit Exam: {{ exam.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ exam.title }}{% endblock %}
+{% block page_subtitle %}{{ exam.course.title }} &bull; {{ questions.count }} Questions &bull; {{ exam.total_marks }} Total Marks{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center gap-2 mb-4 exam-edit-actions">
+    <a href="{% url 'examinations:exam_list' %}" class="btn btn-ghost btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Examinations</a>
+    <a href="{% url 'examinations:exam_attempts' exam.id %}" class="btn btn-primary-smart btn-sm"><i class="bi bi-people me-1"></i> Review Student Attempts</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="smart-card p-4 mb-4">
+            <h6 class="fw-bold mb-3">Exam Configuration</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_exam">
+                {% for field in exam_form %}
+                <div class="mb-2">
+                    {% if field.field.widget.input_type == 'checkbox' %}
+                        <div class="form-check">{{ field }} <label class="form-check-label small fw-semibold">{{ field.label }}</label></div>
+                    {% else %}
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                    {% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary-smart btn-sm w-100 mt-3">Save Exam Settings</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="smart-card p-4 mb-4">
+            <h6 class="fw-bold mb-3">Add Multiple-Choice Question</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_question">
+                <div class="row g-2">
+                    {% for field in question_form %}
+                    <div class="col-md-{% if field.name in 'option_a,option_b,option_c,option_d,topic_tag,marks' %}6{% else %}12{% endif %}">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                    </div>
+                    {% endfor %}
+                </div>
+                <button type="submit" class="btn btn-teal btn-sm mt-3">Add Question</button>
+            </form>
+        </div>
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Exam Questions ({{ questions.count }})</h6>
+            {% for q in questions %}
+            <div class="p-3 rounded-3 border mb-2 exam-edit-question">
+                <div class="d-flex justify-content-between align-items-start gap-2 exam-edit-question-header">
+                    <div class="fw-semibold small">Q{{ forloop.counter }}. {{ q.prompt }}</div>
+                    <form method="post" action="{% url 'examinations:delete_question' exam.id q.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                    </form>
+                </div>
+                <div class="small text-muted mt-1 exam-edit-options">
+                    A: {{ q.option_a }} | B: {{ q.option_b }} | C: {{ q.option_c }} | D: {{ q.option_d }}
+                </div>
+                <div class="small mt-1">
+                    <span class="badge badge-soft-teal">Answer: {{ q.correct_option }}</span>
+                    <span class="badge badge-soft-navy">{{ q.marks }} mark{{ q.marks|pluralize }}</span>
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-muted small">No questions added yet.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}{{ session.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ session.title }}{% endblock %}
+{% block page_subtitle %}{{ session.course.title }} &bull; {{ session.scheduled_at|date:"M d, Y H:i" }} ({{ session.duration_minutes }} min){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="badge badge-soft-ocean">{{ session.topic }}</span>
+                <span class="badge {% if session.status == 'live' %}badge-soft-rose{% elif session.status == 'completed' %}badge-soft-teal{% else %}badge-soft-navy{% endif %} px-3 py-2">
+                    {{ session.get_status_display }}
+                </span>
+            </div>
+
+            <p class="text-secondary" style="white-space: pre-line;">{{ session.description|default:"Interactive live doubt-clearing session with your course instructor." }}</p>
+
+            <div class="p-3 rounded-3 bg-light border small mb-3">
+                <div><strong>Instructor:</strong> {{ session.teacher.display_name }}</div>
+                <div><strong>Scheduled Window:</strong> {{ session.scheduled_at|date:"M d, Y H:i" }} &ndash; {{ session.ends_at|date:"H:i" }}</div>
+                <div><strong>Meeting Mode:</strong> {% if session.meeting_url %}External Video Room ({{ session.meeting_url }}){% else %}Built-in Live Doubt Room &amp; Q&amp;A{% endif %}</div>
+            </div>
+
+            {% if user.is_student %}
+                {% if session.can_join_now %}
+                    <form method="post" action="{% url 'doubts:live_session_join' session.id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-teal">
+                            <i class="bi bi-camera-video-fill me-1"></i> Join Live Session Now
+                        </button>
+                    </form>
+                {% else %}
+                    <div class="alert alert-info small mb-0">
+                        <i class="bi bi-clock me-1"></i> The Join button activates 15 minutes before the scheduled start time (or when the instructor starts the session).
+                    </div>
+                {% endif %}
+            {% elif user == session.teacher or user.is_admin_role %}
+                <form method="post" class="d-flex flex-wrap gap-2">
+                    {% csrf_token %}
+                    <button type="submit" name="status" value="live" class="btn btn-sm btn-teal">Start Session (Mark Live)</button>
+                    <button type="submit" name="status" value="completed" class="btn btn-sm btn-ghost">Mark Completed</button>
+                    <button type="submit" name="status" value="cancelled" class="btn btn-sm btn-outline-danger">Cancel Session</button>
+                </form>
+                {% if session.meeting_url %}
+                <a href="{{ session.meeting_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary-smart mt-2">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Open External Meeting Link
+                </a>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        {% if session.can_join_now and not session.meeting_url %}
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-2"><i class="bi bi-camera-video text-primary me-1"></i> Built-In Session Media Check</h6>
+            <p class="small text-muted mb-3">Test your microphone and camera locally while participating in the session Q&amp;A.</p>
+            <div class="rounded-3 bg-dark overflow-hidden mb-3" style="max-width: 360px; aspect-ratio: 16/9;">
+                <video id="liveSessionPreview" autoplay muted playsinline class="w-100 h-100 object-fit-cover"></video>
+            </div>
+            <button type="button" id="toggleRoomMediaBtn" class="btn btn-sm btn-ocean">
+                <i class="bi bi-camera-video me-1"></i> Enable Camera &amp; Mic Preview
+            </button>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        {% if user.is_student and reg_form %}
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-2">{% if registration %}Update Registration &amp; Question{% else %}Register for This Session{% endif %}</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="register">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Pre-Session Question (Optional)</label>
+                    {{ reg_form.pre_session_question }}
+                </div>
+                <button type="submit" class="btn btn-primary-smart btn-sm w-100">
+                    {% if registration %}Update Pre-Session Question{% else %}Register &amp; Save Question{% endif %}
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Registered Students &amp; Questions ({{ registrations.count }})</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for reg in registrations %}
+                <div class="p-3 rounded-3 bg-light border small">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold">{{ reg.student.display_name }}</span>
+                        {% if reg.joined_at %}
+                            <span class="badge badge-soft-teal">Joined {{ reg.joined_at|date:"H:i" }}</span>
+                        {% else %}
+                            <span class="badge badge-soft-navy">Registered</span>
+                        {% endif %}
+                    </div>
+                    {% if reg.pre_session_question %}
+                    <div class="text-secondary">{{ reg.pre_session_question }}</div>
+                    {% else %}
+                    <div class="text-muted fst-italic">No pre-session question submitted.</div>
+                    {% endif %}
+                </div>
+                {% empty %}
+                <div class="text-muted small">No students registered yet.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const mediaBtn = document.getElementById('toggleRoomMediaBtn');
+const previewEl = document.getElementById('liveSessionPreview');
+let roomStream = null;
+if (mediaBtn && previewEl) {
+    mediaBtn.addEventListener('click', async () => {
+        if (roomStream) {
+            roomStream.getTracks().forEach(t => t.stop());
+            roomStream = null;
+            previewEl.srcObject = null;
+            mediaBtn.innerHTML = '<i class="bi bi-camera-video me-1"></i> Enable Camera &amp; Mic Preview';
+            return;
+        }
+        try {
+            roomStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+            previewEl.srcObject = roomStream;
+            mediaBtn.innerHTML = '<i class="bi bi-camera-video-off me-1"></i> Stop Preview';
+        } catch (err) {
+            alert('Could not access camera/microphone: ' + (err.message || 'Permission denied'));
+        }
+    });
+}
+</script>
+{% endblock %}

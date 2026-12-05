@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}My Courses — EduPulse AI{% endblock %}
+{% block page_title %}My Courses{% endblock %}
+{% block page_subtitle %}Create, edit, and manage lessons, materials, and enrolled learners{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="text-muted small">Showing {{ courses.count }} course(s) you teach</div>
+    <a href="{% url 'courses:create' %}" class="btn btn-primary-smart"><i class="bi bi-plus-lg me-1"></i> Create New Course</a>
+</div>
+
+<div class="row g-4">
+    {% for course in courses %}
+    <div class="col-md-6 col-xl-4">
+        <div class="smart-card p-4 h-100 d-flex flex-column">
+            <div class="d-flex justify-content-between align-items-start mb-2">
+                <span class="badge badge-soft-navy">{{ course.category.name|default:"General" }}</span>
+                <span class="badge {% if course.is_published %}badge-soft-teal{% else %}badge-soft-amber{% endif %}">
+                    {% if course.is_published %}Published{% else %}Draft{% endif %}
+                </span>
+            </div>
+            <h5 class="fw-bold mb-1">{{ course.title }}</h5>
+            <p class="small text-muted flex-grow-1">{{ course.short_description|truncatewords:18 }}</p>
+            <div class="small text-muted mb-3">
+                <i class="bi bi-people me-1"></i> {{ course.student_count }} students &bull;
+                <i class="bi bi-play-btn ms-2 me-1"></i> {{ course.lesson_count }} lessons
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'courses:manage_content' course.slug %}" class="btn btn-primary-smart btn-sm flex-grow-1">Manage Content</a>
+                <a href="{% url 'courses:edit' course.slug %}" class="btn btn-ghost btn-sm">Edit</a>
+                <form method="post" action="{% url 'courses:delete' course.slug %}" onsubmit="return confirm('Delete this course permanently?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="smart-card p-5 text-center">
+            <h5 class="fw-bold mb-2">No Courses Created Yet</h5>
+            <p class="text-muted small mb-3">Launch your first course to upload video lessons, PDFs, and AI quizzes.</p>
+            <a href="{% url 'courses:create' %}" class="btn btn-primary-smart">Create Your First Course</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

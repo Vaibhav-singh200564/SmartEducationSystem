@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Profile & Settings — EduPulse AI{% endblock %}
+{% block page_title %}Profile &amp; Settings{% endblock %}
+{% block page_subtitle %}Manage your personal info, learning preferences, and security{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="smart-card p-4">
+            <div class="d-flex align-items-center gap-3 pb-3 mb-4 border-bottom">
+                <div class="avatar-circle" style="width: 60px; height: 60px; font-size: 1.25rem;">
+                    {% if user.avatar %}
+                        <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
+                    {% else %}
+                        {{ user.initials }}
+                    {% endif %}
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-0">{{ user.display_name }}</h5>
+                    <div class="text-muted small">{{ user.email }} &bull; <span class="badge badge-soft-violet">{{ user.get_role_display }}</span></div>
+                </div>
+            </div>
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="profile">
+                <h6 class="fw-bold mb-3">Account Information</h6>
+                <div class="row g-3 mb-4">
+                    {% for field in user_form %}
+                    <div class="col-md-{% if field.name == 'bio' or field.name == 'avatar' %}12{% else %}6{% endif %}">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+
+                {% if role_form %}
+                <h6 class="fw-bold mb-3 pt-2 border-top">{% if user.is_student %}Academic Profile{% else %}Faculty Details{% endif %}</h6>
+                <div class="row g-3 mb-4">
+                    {% for field in role_form %}
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <button type="submit" class="btn btn-primary-smart">Save Profile Changes</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3"><i class="bi bi-shield-lock me-1 text-primary"></i> Change Password</h6>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="password">
+                {% for field in password_form %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-ghost w-100">Update Password</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

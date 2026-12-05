@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Ask a Doubt — EduPulse AI{% endblock %}
+{% block page_title %}Ask a Course Doubt{% endblock %}
+{% block page_subtitle %}Select your course and topic, attach screenshots or code, and get instructor guidance{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="smart-card p-4 p-md-5">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|striptags }}</div>{% endif %}
+                </div>
+                {% endfor %}
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary-smart">Submit Doubt</button>
+                    <a href="{% url 'doubts:doubt_list' %}" class="btn btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

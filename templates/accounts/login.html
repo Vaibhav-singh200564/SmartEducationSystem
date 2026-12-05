@@ -1,0 +1,85 @@
+{% extends "base_auth.html" %}
+{% block title %}Sign In — EduPulse AI{% endblock %}
+
+{% block content %}
+<main class="auth-layout auth-layout-login" aria-label="Sign in">
+    <section class="auth-form-panel">
+        <div class="auth-form-inner">
+            <div class="auth-brand mb-4">
+                <span class="auth-brand-mark"><i class="bi bi-mortarboard-fill" aria-hidden="true"></i></span>
+                <span>EduPulse AI</span>
+            </div>
+            <div class="mb-4">
+                <p class="auth-eyebrow mb-2">Welcome back</p>
+                <h1 class="auth-title mb-2">Sign in to your account</h1>
+                <p class="auth-description mb-0">Continue learning, teaching, and growing with EduPulse AI.</p>
+            </div>
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger rounded-3 small">{{ form.non_field_errors|striptags }}</div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+                    {{ form.username }}
+                    {% if form.username.errors %}<div class="text-danger small mt-1">{{ form.username.errors|striptags }}</div>{% endif %}
+                </div>
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <label class="form-label fw-semibold small mb-1" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+                        <a href="{% url 'accounts:password_reset' %}" class="auth-text-link small">Forgot password?</a>
+                    </div>
+                    {{ form.password }}
+                    {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors|striptags }}</div>{% endif %}
+                </div>
+                <button type="submit" class="btn auth-submit w-100 py-2">Sign in <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
+            </form>
+
+            <p class="auth-switch text-center mt-4 mb-0">
+                New to EduPulse AI? <a href="{% url 'accounts:register' %}" class="auth-text-link fw-bold">Create an account</a>
+            </p>
+        </div>
+    </section>
+
+    <aside class="auth-info-panel">
+        <div>
+            <p class="auth-eyebrow auth-eyebrow-inverse mb-3">One learning space</p>
+            <h2 class="auth-info-title">A better way to move forward.</h2>
+            <p class="auth-info-copy">Sign in to pick up where you left off and make progress at your own pace.</p>
+        </div>
+
+        <div class="auth-demo-section">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h6 fw-bold mb-0">Explore a demo account</h3>
+                <i class="bi bi-arrow-down-left-circle auth-demo-icon" aria-hidden="true"></i>
+            </div>
+            <p class="auth-demo-note small mb-3">Select a role to fill the sign-in form with demo credentials.</p>
+            <div class="d-grid gap-2">
+                <button type="button" class="auth-demo-btn demo-fill-btn" data-user="student_demo" data-pass="DemoPass123!">
+                    <span><i class="bi bi-mortarboard me-2" aria-hidden="true"></i>Student</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="auth-demo-btn demo-fill-btn" data-user="teacher_demo" data-pass="DemoPass123!">
+                    <span><i class="bi bi-easel2 me-2" aria-hidden="true"></i>Teacher</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </button>
+                <button type="button" class="auth-demo-btn demo-fill-btn" data-user="admin_demo" data-pass="DemoPass123!">
+                    <span><i class="bi bi-shield-check me-2" aria-hidden="true"></i>Administrator</span><i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="auth-demo-note small mt-3 mb-0">Demo password: <code>DemoPass123!</code></p>
+        </div>
+    </aside>
+</main>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.querySelectorAll('.demo-fill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('id_username').value = btn.dataset.user;
+        document.getElementById('id_password').value = btn.dataset.pass;
+        document.getElementById('id_username').focus();
+    });
+});
+</script>
+{% endblock %}

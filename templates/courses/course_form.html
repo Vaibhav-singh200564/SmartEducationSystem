@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Edit{% else %}Create{% endif %} Course — EduPulse AI{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Course{% else %}Create New Course{% endif %}{% endblock %}
+{% block page_subtitle %}Configure course metadata, syllabus summary, and visibility{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="smart-card p-4 p-md-5">
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="row g-3">
+                    {% for field in form %}
+                    <div class="col-md-{% if field.name in 'title,short_description,description,topics_tags,thumbnail' %}12{% else %}6{% endif %}">
+                        {% if field.field.widget.input_type == 'checkbox' %}
+                            <div class="form-check mt-2">
+                                {{ field }}
+                                <label class="form-check-label fw-semibold small">{{ field.label }}</label>
+                            </div>
+                        {% else %}
+                            <label class="form-label fw-semibold small">{{ field.label }}</label>
+                            {{ field }}
+                        {% endif %}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex gap-2 mt-4">
+                    <button type="submit" class="btn btn-primary-smart">{% if is_edit %}Save Changes{% else %}Create Course{% endif %}</button>
+                    <a href="{% url 'courses:teacher_courses' %}" class="btn btn-ghost">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

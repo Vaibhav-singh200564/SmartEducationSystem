@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}{{ assignment.title }} — EduPulse AI{% endblock %}
+{% block page_title %}{{ assignment.title }}{% endblock %}
+{% block page_subtitle %}{{ assignment.course.title }} &bull; Due {{ assignment.due_date|date:"M d, Y H:i" }}{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="smart-card p-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <span class="badge badge-soft-navy">Max Marks: {{ assignment.max_marks }}</span>
+                <div class="d-flex gap-2">
+                    {% if assignment.allow_late_submission %}
+                        <span class="badge badge-soft-amber">Late Submissions Allowed</span>
+                    {% endif %}
+                    <span class="badge {% if assignment.is_overdue %}badge-soft-rose{% else %}badge-soft-teal{% endif %}">
+                        Due {{ assignment.due_date|date:"M d, Y H:i" }}
+                    </span>
+                </div>
+            </div>
+            <h5 class="fw-bold mb-2">Assignment Brief</h5>
+            <p class="text-secondary" style="white-space: pre-line;">{{ assignment.description }}</p>
+            {% if assignment.instructions %}
+            <div class="p-3 rounded-3 bg-light border mt-3">
+                <div class="fw-bold small mb-1">Submission Instructions</div>
+                <div class="small text-secondary" style="white-space: pre-line;">{{ assignment.instructions }}</div>
+            </div>
+            {% endif %}
+            {% if assignment.attachment %}
+            <div class="mt-3">
+                <a href="{% url 'assessments:assignment_reference_download' assignment.id %}" class="btn btn-sm btn-ghost">
+                    <i class="bi bi-paperclip me-1"></i> Download Reference Attachment
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if user.is_student %}
+        <div class="smart-card p-4">
+            <h5 class="fw-bold mb-3">{% if submission %}Update Your Submission{% else %}Submit Assignment{% endif %}</h5>
+            {% if can_submit %}
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger small">{{ form.non_field_errors|striptags }}</div>
+                    {% endif %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                    <div class="small text-muted mb-3">
+                        <i class="bi bi-shield-lock me-1"></i> Uploaded files (PDF, DOCX, ZIP, TXT, PY, IPYNB up to 10 MB) are stored privately and accessible only to you and your instructor.
+                    </div>
+                    <button type="submit" class="btn btn-primary-smart">
+                        <i class="bi bi-cloud-upload me-1"></i> {% if submission %}Resubmit Assignment{% else %}Submit Assignment{% endif %}
+                    </button>
+                </form>
+            {% else %}
+                <div class="alert alert-warning rounded-3 mb-0 small">
+                    <i class="bi bi-info-circle me-1"></i> {{ block_reason }}
+                </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Evaluation &amp; Status</h6>
+            {% if submission %}
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    <span class="badge {% if submission.status == 'graded' %}badge-soft-teal{% elif submission.status == 'resubmit' %}badge-soft-rose{% else %}badge-soft-amber{% endif %} px-3 py-2">
+                        {{ submission.get_status_display }}
+                    </span>
+                    {% if submission.is_late %}
+                        <span class="badge badge-soft-rose px-3 py-2">Submitted Late</span>
+                    {% endif %}
+                </div>
+                <div class="small text-muted mb-1">First submitted: {{ submission.submitted_at|date:"M d, Y H:i" }}</div>
+                <div class="small text-muted mb-3">Last updated: {{ submission.updated_at|date:"M d, Y H:i" }}</div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% if submission.file %}
+                        <a href="{% url 'assessments:submission_file_download' submission.id %}" class="btn btn-sm btn-ghost">
+                            <i class="bi bi-file-earmark-arrow-down me-1"></i> Download My File
+                        </a>
+                    {% endif %}
+                    {% if submission.graded_file %}
+                        <a href="{% url 'assessments:submission_file_download' submission.id %}?kind=graded" class="btn btn-sm btn-teal">
+                            <i class="bi bi-file-earmark-check me-1"></i> Download Graded Copy
+                        </a>
+                    {% endif %}
+                </div>
+
+                {% if submission.marks_obtained is not None %}
+                    <div class="p-3 rounded-3 bg-light border mb-3">
+                        <div class="small text-muted">Score Awarded</div>
+                        <div class="fs-3 fw-bold text-primary">{{ submission.marks_obtained }} / {{ assignment.max_marks }}</div>
+                    </div>
+                {% endif %}
+                {% if submission.feedback %}
+                    <div class="p-3 rounded-3 border">
+                        <div class="fw-bold small mb-1">Instructor Feedback</div>
+                        <div class="small text-secondary" style="white-space: pre-line;">{{ submission.feedback }}</div>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="text-muted small">You have not submitted this assignment yet.</div>
+            {% endif %}
+        </div>
+
+        {% if submission_history %}
+        <div class="smart-card p-4">
+            <h6 class="fw-bold mb-3">Submission History ({{ submission_history|length }})</h6>
+            <div class="d-flex flex-column gap-2">
+                {% for h in submission_history %}
+                <div class="p-2 px-3 rounded-3 bg-light border small">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="fw-bold">Version {{ h.version_number }}</span>
+                        <span class="text-muted">{{ h.submitted_at|date:"M d, Y H:i" }}</span>
+                    </div>
+                    {% if h.file_name %}<div class="text-muted text-truncate"><i class="bi bi-paperclip me-1"></i>{{ h.file_name }}</div>{% endif %}
+                    {% if h.student_comment %}<div class="text-secondary mt-1">"{{ h.student_comment }}"</div>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
