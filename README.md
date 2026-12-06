@@ -79,6 +79,7 @@ cp .env.example .env
 Key variables in `.env`:
 - `SECRET_KEY`: Django secret key
 - `DEBUG`: `True` for development, `False` for production
+- `ALLOWED_HOSTS`: Comma-separated hostnames; Render's `RENDER_EXTERNAL_HOSTNAME` is allowed automatically
 - `GEMINI_API_KEY`: Your Google Gemini API key (leave blank to use the built-in Smart Offline Fallback)
 - `GEMINI_MODEL`: Defaults to `gemini-2.5-flash`
 - `DATABASE_ENGINE`: `sqlite` (default) or `postgresql` (with `DATABASE_NAME`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_HOST`, `DATABASE_PORT`)
